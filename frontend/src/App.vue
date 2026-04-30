@@ -46,6 +46,23 @@ const latestStatus = computed(() => {
   return '等待开始预问诊'
 })
 
+function summaryLines(summary) {
+  return String(summary || '')
+    .split(/[；;]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+function appointmentStatusLabel(status) {
+  const labels = {
+    pending: '待确认',
+    confirmed: '已确认',
+    completed: '已完成',
+    cancelled: '已取消',
+  }
+  return labels[status] || status || '-'
+}
+
 function nextAppointmentTime() {
   const date = new Date()
   date.setDate(date.getDate() + 1)
@@ -293,7 +310,11 @@ onMounted(() => {
             <dt>缺失字段</dt>
             <dd>{{ triageResult.missing_fields.length ? triageResult.missing_fields.join('、') : '无' }}</dd>
             <dt>摘要</dt>
-            <dd>{{ triageResult.summary }}</dd>
+            <dd>
+              <ul class="summary-list">
+                <li v-for="line in summaryLines(triageResult.summary)" :key="line">{{ line }}</li>
+              </ul>
+            </dd>
             <dt>建议</dt>
             <dd>{{ triageResult.suggestion }}</dd>
             <dt>安全提示</dt>
@@ -351,7 +372,11 @@ onMounted(() => {
                 <td>{{ item.id }}</td>
                 <td>{{ item.pet_id }}</td>
                 <td>{{ item.risk_level }}</td>
-                <td>{{ item.summary }}</td>
+                <td>
+                  <ul class="summary-list compact">
+                    <li v-for="line in summaryLines(item.summary)" :key="line">{{ line }}</li>
+                  </ul>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -372,7 +397,7 @@ onMounted(() => {
               <tr v-for="item in admin.appointments" :key="item.id">
                 <td>{{ item.id }}</td>
                 <td>{{ item.pet_id }}</td>
-                <td>{{ item.status }}</td>
+                <td>{{ appointmentStatusLabel(item.status) }}</td>
                 <td>{{ new Date(item.appointment_time).toLocaleString() }}</td>
               </tr>
             </tbody>
@@ -382,4 +407,3 @@ onMounted(() => {
     </section>
   </main>
 </template>
-

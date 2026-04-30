@@ -97,6 +97,22 @@ npm.cmd run dev
 
 前端地址：http://127.0.0.1:5173
 
+## 本地验证
+
+后端核心闭环测试使用 Python 内置 `unittest`，不需要额外安装 pytest：
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+```
+
+前端构建验证：
+
+```powershell
+cd frontend
+npm.cmd run build
+```
+
 ## 演示流程
 
 1. 打开前端。
