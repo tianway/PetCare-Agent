@@ -1,0 +1,26 @@
+services:
+  mysql:
+    image: mysql:8.0.39
+    container_name: petcare-agent-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: petcare_agent
+      MYSQL_USER: petcare
+      MYSQL_PASSWORD: petcare123
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - petcare_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ppetcare123"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  petcare_mysql_data:

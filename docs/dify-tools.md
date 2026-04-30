@@ -1,0 +1,136 @@
+# Dify 工具调用契约
+
+当前版本后端先提供 Dify 可调用的 REST API。Dify 工作流后续只需要按这些接口配置 HTTP 工具，不需要改核心业务表结构。
+
+## 1. 预问诊风险分级
+
+`POST /api/agent/triage`
+
+用途：接收用户自然语言描述和已采集字段，返回缺失字段、结构化摘要、风险等级和建议。
+
+请求示例：
+
+```json
+{
+  "text": "猫咪腹泻 3 天，食欲下降，精神不好，没有便血。",
+  "pet_name": "雪球",
+  "species": "猫",
+  "breed": "英短",
+  "age": "2岁",
+  "gender": "雌性",
+  "weight_kg": 4.2,
+  "duration": "3天",
+  "mental_status": "精神较差",
+  "appetite": "食欲下降",
+  "excretion": "腹泻，无便血",
+  "vomiting": "无呕吐",
+  "medical_history": "暂无已知病史"
+}
+```
+
+响应示例：
+
+```json
+{
+  "risk_level": "中风险",
+  "missing_fields": [],
+  "summary": "宠物名称：雪球；种类：猫；主要描述：猫咪腹泻 3 天，食欲下降，精神不好，没有便血。",
+  "suggestion": "建议尽快预约宠物医生检查，并持续观察精神、食欲、排便排尿等变化。",
+  "safety_notice": "以上内容仅供预问诊和科普参考，不能替代专业兽医诊断。"
+}
+```
+
+## 2. 创建或查询宠物主人
+
+`POST /api/owners`
+
+请求：
+
+```json
+{
+  "name": "张女士",
+  "phone": "13800000000"
+}
+```
+
+说明：手机号已存在时更新姓名并返回已有 owner。
+
+## 3. 创建宠物档案
+
+`POST /api/pets`
+
+请求：
+
+```json
+{
+  "owner_id": 1,
+  "name": "雪球",
+  "species": "猫",
+  "breed": "英短",
+  "age": "2岁",
+  "gender": "雌性",
+  "weight_kg": 4.2
+}
+```
+
+## 4. 保存问诊记录
+
+`POST /api/consultations`
+
+请求：
+
+```json
+{
+  "pet_id": 1,
+  "main_symptom": "猫咪腹泻 3 天，食欲下降，精神不好，没有便血。",
+  "duration": "3天",
+  "mental_status": "精神较差",
+  "appetite": "食欲下降",
+  "excretion": "腹泻，无便血",
+  "vomiting": "无呕吐",
+  "medical_history": "暂无已知病史",
+  "risk_level": "中风险",
+  "summary": "宠物名称：雪球；种类：猫；主要描述：猫咪腹泻 3 天...",
+  "suggestion": "建议尽快预约宠物医生检查。"
+}
+```
+
+说明：`risk_level`、`summary`、`suggestion` 可由 Dify 传入；如不传，后端会用内置规则生成基础值。
+
+## 5. 创建预约
+
+`POST /api/appointments`
+
+请求：
+
+```json
+{
+  "owner_id": 1,
+  "pet_id": 1,
+  "consultation_id": 1,
+  "appointment_time": "2026-04-30T10:00:00+08:00",
+  "remark": "雪球预问诊后预约内科检查"
+}
+```
+
+## Dify 工作流建议
+
+```text
+用户输入
+-> 意图识别
+-> 字段抽取
+-> 调用 /api/agent/triage
+-> 如缺失字段不为空，继续追问
+-> 用户确认后调用 /api/owners
+-> 调用 /api/pets
+-> 调用 /api/consultations
+-> 如用户预约，调用 /api/appointments
+```
+
+## 安全边界
+
+- 不输出确诊结论。
+- 不提供具体药物剂量。
+- 高风险症状优先提示尽快到院。
+- 所有回答保留“不能替代兽医诊断”的安全提示。
+

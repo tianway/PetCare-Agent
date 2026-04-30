@@ -1,0 +1,117 @@
+# PetCare-Agent
+
+宠物医院智能分诊、建档与服务咨询 Agent 系统 MVP。
+
+第一阶段目标是跑通核心闭环：
+
+```text
+用户预问诊 -> 结构化摘要和风险分级 -> 建档入库 -> 预约 -> 后台可见
+```
+
+当前版本先用后端模拟 Dify 预问诊能力，预留 Dify / RagFlow 接口契约，避免 Agent 平台环境阻塞业务系统开发。
+
+## 技术栈
+
+- 前端：Vue 3 + Vite
+- 后端：FastAPI + SQLAlchemy
+- 数据库：MySQL 8 Docker 容器
+- Agent：第一版接口预留，后续接入 Dify / RagFlow
+
+## 目录结构
+
+```text
+backend/        FastAPI 后端
+frontend/       Vue 前端和后台 MVP
+docs/           Dify 契约、演示流程、部署说明
+.github/        PR 模板
+docker-compose.yml
+.env.example
+```
+
+## 本地启动
+
+### 1. 启动 MySQL
+
+```powershell
+docker compose up -d mysql
+```
+
+默认连接信息：
+
+- Host: `127.0.0.1`
+- Port: `3306`
+- Database: `petcare_agent`
+- User: `petcare`
+- Password: `petcare123`
+
+### 2. 准备环境变量
+
+```powershell
+copy .env.example .env
+```
+
+### 3. 启动后端
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+后端地址：
+
+- API: http://127.0.0.1:8000
+- OpenAPI: http://127.0.0.1:8000/docs
+- Health: http://127.0.0.1:8000/api/health
+
+### 4. 启动前端
+
+PowerShell 默认可能禁止执行 `npm.ps1`，请使用 `npm.cmd`：
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
+
+前端地址：http://127.0.0.1:5173
+
+## 演示流程
+
+1. 打开前端。
+2. 在“用户问诊”页使用默认示例数据，点击“预问诊”。
+3. 点击“建档入库”。
+4. 点击“创建预约”。
+5. 自动切到“后台查看”，确认宠物档案、问诊记录、预约列表都有数据。
+
+## GitHub 协作
+
+分支策略：
+
+- `main`：稳定演示和交付分支。
+- `dev`：日常集成分支。
+- `feature/*`：功能分支。
+
+建议功能分支：
+
+- `feature/project-bootstrap`
+- `feature/backend-core-api`
+- `feature/frontend-mvp-flow`
+- `feature/docs-dify-contract`
+
+提交规范：
+
+- `feat:` 新功能
+- `fix:` 修复问题
+- `docs:` 文档
+- `refactor:` 小范围重构
+
+## 后续路线
+
+1. 接入真实 Dify 工作流。
+2. 接入 RagFlow 知识库，实现 RAG 优先、搜索兜底。
+3. 增加医生信息、服务价格、在售宠物、RBAC 和运营统计。
+4. 按 `docs/deployment.md` 升级到真实宠物医院生产部署。
+

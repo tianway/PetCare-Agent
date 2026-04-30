@@ -1,0 +1,125 @@
+from app.schemas.petcare import ConsultationCreate, TriageRequest, TriageResponse
+
+
+HIGH_RISK_KEYWORDS = {
+    "便血",
+    "抽搐",
+    "呼吸困难",
+    "喘不上气",
+    "昏迷",
+    "休克",
+    "持续呕吐",
+    "误食",
+    "中毒",
+    "无法站立",
+}
+
+MEDIUM_RISK_KEYWORDS = {
+    "腹泻",
+    "拉稀",
+    "呕吐",
+    "发烧",
+    "食欲下降",
+    "精神不好",
+    "咳嗽",
+    "跛行",
+}
+
+SAFETY_NOTICE = "以上内容仅供预问诊和科普参考，不能替代专业兽医诊断。"
+
+
+def normalize_text(text: str) -> str:
+    replacements = {
+        " ": "",
+        "\t": "",
+        "\n": "",
+        "，": "",
+        "。": "",
+        "、": "",
+        ",": "",
+        ".": "",
+    }
+    normalized = text.lower()
+    for old, new in replacements.items():
+        normalized = normalized.replace(old, new)
+    return normalized
+
+
+def has_positive_keyword(text: str, keyword: str) -> bool:
+    if keyword not in text:
+        return False
+    negated_patterns = (
+        f"无{keyword}",
+        f"没有{keyword}",
+        f"未{keyword}",
+        f"未见{keyword}",
+        f"不{keyword}",
+    )
+    return not any(pattern in text for pattern in negated_patterns)
+
+
+def classify_risk(text: str) -> str:
+    normalized = normalize_text(text)
+    if any(has_positive_keyword(normalized, keyword) for keyword in HIGH_RISK_KEYWORDS):
+        return "高风险"
+    if any(has_positive_keyword(normalized, keyword) for keyword in MEDIUM_RISK_KEYWORDS):
+        return "中风险"
+    return "低风险"
+
+
+def build_summary(data: TriageRequest | ConsultationCreate) -> str:
+    parts = []
+    pet_name = getattr(data, "pet_name", None)
+    species = getattr(data, "species", None)
+    if pet_name:
+        parts.append(f"宠物名称：{pet_name}")
+    if species:
+        parts.append(f"种类：{species}")
+    symptom = getattr(data, "text", None) or getattr(data, "main_symptom", None)
+    if symptom:
+        parts.append(f"主要描述：{symptom}")
+    if data.duration:
+        parts.append(f"持续时间：{data.duration}")
+    if data.mental_status:
+        parts.append(f"精神状态：{data.mental_status}")
+    if data.appetite:
+        parts.append(f"食欲：{data.appetite}")
+    if data.excretion:
+        parts.append(f"排便/排尿：{data.excretion}")
+    if data.vomiting:
+        parts.append(f"呕吐情况：{data.vomiting}")
+    if data.medical_history:
+        parts.append(f"既往病史：{data.medical_history}")
+    return "；".join(parts)
+
+
+def build_suggestion(risk_level: str) -> str:
+    if risk_level == "高风险":
+        return "建议立即联系宠物医院或尽快到院，由医生进行线下检查和处理。"
+    if risk_level == "中风险":
+        return "建议尽快预约宠物医生检查，并持续观察精神、食欲、排便排尿等变化。"
+    return "建议继续观察，补充关键症状信息；如症状加重或持续不缓解，请及时就医。"
+
+
+def triage(request: TriageRequest) -> TriageResponse:
+    missing_fields = []
+    required = {
+        "pet_name": "宠物名称",
+        "species": "宠物种类",
+        "duration": "持续时间",
+        "mental_status": "精神状态",
+        "appetite": "食欲情况",
+        "excretion": "排便/排尿情况",
+    }
+    for field_name, label in required.items():
+        if not getattr(request, field_name):
+            missing_fields.append(label)
+
+    risk_level = classify_risk(request.text)
+    return TriageResponse(
+        risk_level=risk_level,
+        missing_fields=missing_fields,
+        summary=build_summary(request),
+        suggestion=build_suggestion(risk_level),
+        safety_notice=SAFETY_NOTICE,
+    )
