@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import Settings, get_settings
 from app.core.database import Base, get_db
 from app.main import app
 from app.models import entities  # noqa: F401
@@ -33,6 +34,7 @@ class PetCareHttpApiTest(unittest.TestCase):
 
     def tearDown(self) -> None:
         app.dependency_overrides.clear()
+        get_settings.cache_clear()
 
     def test_health_endpoint(self) -> None:
         response = self.client.get("/api/health")
@@ -114,6 +116,20 @@ class PetCareHttpApiTest(unittest.TestCase):
         )
         self.assertEqual(bad_appointment.status_code, 404)
         self.assertEqual(bad_appointment.json()["detail"], "Consultation not found")
+
+    def test_triage_endpoint_rejects_unknown_agent_provider(self) -> None:
+        app.dependency_overrides[get_settings] = lambda: Settings(agent_provider="dify")
+
+        response = self.client.post(
+            "/api/agent/triage",
+            json={"text": "猫咪腹泻 3 天"},
+        )
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.json()["detail"],
+            "Unsupported triage agent provider: dify",
+        )
 
 
 if __name__ == "__main__":

@@ -1,3 +1,5 @@
+from typing import Protocol
+
 from app.schemas.petcare import ConsultationCreate, TriageRequest, TriageResponse
 
 
@@ -28,6 +30,11 @@ MEDIUM_RISK_KEYWORDS = {
 SAFETY_NOTICE = "以上内容仅供预问诊和科普参考，不能替代专业兽医诊断。"
 
 
+class TriageAgent(Protocol):
+    def triage(self, request: TriageRequest) -> TriageResponse:
+        pass
+
+
 class RuleBasedTriageAgent:
     def triage(self, request: TriageRequest) -> TriageResponse:
         missing_fields = []
@@ -56,7 +63,9 @@ class RuleBasedTriageAgent:
 triage_agent = RuleBasedTriageAgent()
 
 
-def get_triage_agent() -> RuleBasedTriageAgent:
+def get_triage_agent(provider: str = "rule_based") -> TriageAgent:
+    if provider != "rule_based":
+        raise ValueError(f"Unsupported triage agent provider: {provider}")
     return triage_agent
 
 

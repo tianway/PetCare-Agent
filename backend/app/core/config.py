@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     mysql_user: str = "petcare"
     mysql_password: str = Field(default="petcare123", repr=False)
 
+    agent_provider: str = "rule_based"
     dify_api_base_url: str = ""
     dify_api_key: str = Field(default="", repr=False)
     ragflow_api_base_url: str = ""
@@ -47,4 +48,3 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-

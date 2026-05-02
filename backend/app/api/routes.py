@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.models.entities import Appointment, Consultation, Owner, Pet
 from app.schemas.petcare import (
@@ -139,5 +140,12 @@ def list_appointments(db: Session = Depends(get_db)) -> list[Appointment]:
 
 
 @router.post("/agent/triage", response_model=TriageResponse)
-def triage_agent(payload: TriageRequest) -> TriageResponse:
-    return get_triage_agent().triage(payload)
+def triage_agent(
+    payload: TriageRequest,
+    settings: Settings = Depends(get_settings),
+) -> TriageResponse:
+    try:
+        agent = get_triage_agent(settings.agent_provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return agent.triage(payload)

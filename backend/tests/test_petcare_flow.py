@@ -16,6 +16,7 @@ from app.api.routes import (
     list_pets,
     triage_agent,
 )
+from app.core.config import Settings
 from app.core.database import Base
 from app.models import entities  # noqa: F401
 from app.schemas.petcare import (
@@ -57,6 +58,15 @@ class PetCareFlowTest(unittest.TestCase):
 
         self.assertEqual(get_triage_agent().triage(request), triage(request))
 
+    def test_unknown_triage_agent_provider_is_rejected(self) -> None:
+        with self.assertRaises(ValueError) as context:
+            get_triage_agent("dify")
+
+        self.assertEqual(
+            str(context.exception),
+            "Unsupported triage agent provider: dify",
+        )
+
     def test_create_full_consultation_and_appointment_flow(self) -> None:
         triage = triage_agent(
             TriageRequest(
@@ -73,7 +83,8 @@ class PetCareFlowTest(unittest.TestCase):
                 excretion="腹泻，无便血",
                 vomiting="无呕吐",
                 medical_history="暂无已知病史",
-            )
+            ),
+            settings=Settings(),
         )
 
         owner = create_or_get_owner(
