@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 import unittest
 
+from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
@@ -111,6 +112,68 @@ class PetCareFlowTest(unittest.TestCase):
         self.assertEqual(len(list_pets(db=self.session)), 1)
         self.assertEqual(len(list_consultations(db=self.session)), 1)
         self.assertEqual(len(list_appointments(db=self.session)), 1)
+
+    def test_create_appointment_rejects_pet_from_another_owner(self) -> None:
+        owner = create_or_get_owner(
+            OwnerCreate(name="张女士", phone="13800000000"),
+            db=self.session,
+        )
+        other_owner = create_or_get_owner(
+            OwnerCreate(name="李先生", phone="13900000000"),
+            db=self.session,
+        )
+        pet = create_pet(
+            PetCreate(owner_id=owner.id, name="雪球", species="猫"),
+            db=self.session,
+        )
+
+        with self.assertRaises(HTTPException) as context:
+            create_appointment(
+                AppointmentCreate(
+                    owner_id=other_owner.id,
+                    pet_id=pet.id,
+                    appointment_time=datetime.now() + timedelta(days=1),
+                ),
+                db=self.session,
+            )
+
+        self.assertEqual(context.exception.status_code, 400)
+        self.assertEqual(context.exception.detail, "Pet does not belong to owner")
+
+    def test_create_appointment_rejects_consultation_from_another_pet(self) -> None:
+        owner = create_or_get_owner(
+            OwnerCreate(name="张女士", phone="13800000000"),
+            db=self.session,
+        )
+        pet = create_pet(
+            PetCreate(owner_id=owner.id, name="雪球", species="猫"),
+            db=self.session,
+        )
+        other_pet = create_pet(
+            PetCreate(owner_id=owner.id, name="花花", species="狗"),
+            db=self.session,
+        )
+        consultation = create_consultation(
+            ConsultationCreate(
+                pet_id=other_pet.id,
+                main_symptom="精神不好",
+            ),
+            db=self.session,
+        )
+
+        with self.assertRaises(HTTPException) as context:
+            create_appointment(
+                AppointmentCreate(
+                    owner_id=owner.id,
+                    pet_id=pet.id,
+                    consultation_id=consultation.id,
+                    appointment_time=datetime.now() + timedelta(days=1),
+                ),
+                db=self.session,
+            )
+
+        self.assertEqual(context.exception.status_code, 400)
+        self.assertEqual(context.exception.detail, "Consultation does not belong to pet")
 
 
 if __name__ == "__main__":

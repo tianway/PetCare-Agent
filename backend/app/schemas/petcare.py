@@ -17,7 +17,7 @@ class OwnerRead(OwnerCreate):
 
 
 class PetCreate(BaseModel):
-    owner_id: int
+    owner_id: int = Field(gt=0)
     name: str = Field(min_length=1, max_length=80)
     species: str = Field(min_length=1, max_length=40)
     breed: Optional[str] = None
@@ -34,7 +34,7 @@ class PetRead(PetCreate):
 
 
 class ConsultationCreate(BaseModel):
-    pet_id: int
+    pet_id: int = Field(gt=0)
     main_symptom: str = Field(min_length=1)
     duration: Optional[str] = None
     mental_status: Optional[str] = None
@@ -66,9 +66,9 @@ class ConsultationRead(BaseModel):
 
 
 class AppointmentCreate(BaseModel):
-    owner_id: int
-    pet_id: int
-    consultation_id: Optional[int] = None
+    owner_id: int = Field(gt=0)
+    pet_id: int = Field(gt=0)
+    consultation_id: Optional[int] = Field(default=None, gt=0)
     appointment_time: datetime
     remark: Optional[str] = None
 
@@ -103,4 +103,3 @@ class TriageResponse(BaseModel):
     summary: str
     suggestion: str
     safety_notice: str
-
