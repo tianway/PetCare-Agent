@@ -214,6 +214,12 @@ textarea {
   color: #64748b;
 }
 
+.empty-row {
+  color: #64748b;
+  padding: 18px 10px;
+  text-align: center;
+}
+
 .admin-view {
   margin: 0 auto;
   max-width: 1280px;
