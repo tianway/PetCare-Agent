@@ -16,7 +16,7 @@ from app.schemas.petcare import (
     TriageRequest,
     TriageResponse,
 )
-from app.services.triage import build_suggestion, build_summary, classify_risk, triage
+from app.services.triage import build_suggestion, build_summary, classify_risk, get_triage_agent
 
 router = APIRouter(prefix="/api")
 
@@ -140,4 +140,4 @@ def list_appointments(db: Session = Depends(get_db)) -> list[Appointment]:
 
 @router.post("/agent/triage", response_model=TriageResponse)
 def triage_agent(payload: TriageRequest) -> TriageResponse:
-    return triage(payload)
+    return get_triage_agent().triage(payload)

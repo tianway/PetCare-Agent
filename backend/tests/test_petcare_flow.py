@@ -25,7 +25,7 @@ from app.schemas.petcare import (
     PetCreate,
     TriageRequest,
 )
-from app.services.triage import classify_risk
+from app.services.triage import classify_risk, get_triage_agent, triage
 
 
 class PetCareFlowTest(unittest.TestCase):
@@ -43,6 +43,19 @@ class PetCareFlowTest(unittest.TestCase):
 
     def test_triage_keeps_negated_high_risk_as_medium(self) -> None:
         self.assertEqual(classify_risk("猫咪腹泻 3 天，没有便血"), "中风险")
+
+    def test_triage_agent_matches_legacy_function(self) -> None:
+        request = TriageRequest(
+            text="猫咪腹泻 3 天，食欲下降。",
+            pet_name="雪球",
+            species="猫",
+            duration="3天",
+            mental_status="精神较差",
+            appetite="食欲下降",
+            excretion="腹泻",
+        )
+
+        self.assertEqual(get_triage_agent().triage(request), triage(request))
 
     def test_create_full_consultation_and_appointment_flow(self) -> None:
         triage = triage_agent(
