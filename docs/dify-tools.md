@@ -171,7 +171,13 @@ Workflow 的 `outputs` 建议直接返回以下字段；也可以把同样结构
 }
 ```
 
-如果 Dify 未配置、返回 HTTP 错误或 payload 不符合上述结构，后端会回退到内置规则分诊。
+后端返回给前端时会额外带上 `source` 字段：
+
+- `rule_based`：使用内置规则分诊。
+- `dify`：使用 Dify workflow 输出。
+- `dify_fallback`：配置了 Dify provider，但已回退到内置规则分诊。
+
+如果 Dify 未配置、返回 HTTP 错误或 payload 不符合上述结构，后端会记录最小日志并回退到内置规则分诊；日志不会记录 API key 或用户问诊原文。
 
 ## 安全边界
 

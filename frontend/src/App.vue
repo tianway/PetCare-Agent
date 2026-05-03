@@ -65,6 +65,15 @@ function appointmentStatusLabel(status) {
   return labels[status] || status || '-'
 }
 
+function triageSourceLabel(source) {
+  const labels = {
+    rule_based: '规则分诊',
+    dify: 'Dify workflow',
+    dify_fallback: 'Dify 回退到规则分诊',
+  }
+  return labels[source] || source || '-'
+}
+
 function formatApiError(payload, fallback) {
   const detail = payload?.detail
   if (Array.isArray(detail)) {
@@ -348,6 +357,8 @@ onMounted(() => {
           <dl>
             <dt>风险等级</dt>
             <dd><span class="badge">{{ triageResult.risk_level }}</span></dd>
+            <dt>分诊来源</dt>
+            <dd><span class="source-pill">{{ triageSourceLabel(triageResult.source) }}</span></dd>
             <dt>缺失字段</dt>
             <dd>{{ triageResult.missing_fields.length ? triageResult.missing_fields.join('、') : '无' }}</dd>
             <dt>摘要</dt>

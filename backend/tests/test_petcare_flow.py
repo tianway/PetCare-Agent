@@ -73,7 +73,12 @@ class PetCareFlowTest(unittest.TestCase):
         agent = get_triage_agent("dify")
 
         self.assertIsInstance(agent, DifyTriageAgent)
-        self.assertEqual(agent.triage(request), triage(request))
+        response = agent.triage(request)
+        self.assertEqual(response.source, "dify_fallback")
+        self.assertEqual(
+            response.model_copy(update={"source": "rule_based"}),
+            triage(request),
+        )
 
     def test_dify_triage_agent_uses_workflow_response(self) -> None:
         request = TriageRequest(text="cat has low appetite", pet_name="Snow", species="cat")
@@ -110,6 +115,7 @@ class PetCareFlowTest(unittest.TestCase):
         self.assertEqual(response.risk_level, "medium")
         self.assertEqual(response.missing_fields, ["duration"])
         self.assertEqual(response.summary, "Dify summary")
+        self.assertEqual(response.source, "dify")
 
     def test_dify_triage_agent_accepts_json_result_output(self) -> None:
         request = TriageRequest(text="dog cough", pet_name="Max", species="dog")
@@ -139,6 +145,7 @@ class PetCareFlowTest(unittest.TestCase):
 
         self.assertEqual(response.risk_level, "low")
         self.assertEqual(response.summary, "Parsed summary")
+        self.assertEqual(response.source, "dify")
 
     def test_dify_triage_agent_falls_back_on_http_error(self) -> None:
         request = TriageRequest(
@@ -161,7 +168,11 @@ class PetCareFlowTest(unittest.TestCase):
         ):
             response = agent.triage(request)
 
-        self.assertEqual(response, triage(request))
+        self.assertEqual(response.source, "dify_fallback")
+        self.assertEqual(
+            response.model_copy(update={"source": "rule_based"}),
+            triage(request),
+        )
 
     def test_unknown_triage_agent_provider_is_rejected(self) -> None:
         with self.assertRaises(ValueError) as context:

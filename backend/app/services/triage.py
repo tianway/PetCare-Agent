@@ -1,10 +1,12 @@
 import json
+import logging
 from typing import Any, Protocol
 
 import httpx
 
 from app.schemas.petcare import ConsultationCreate, TriageRequest, TriageResponse
 
+logger = logging.getLogger(__name__)
 
 HIGH_RISK_KEYWORDS = {
     "便血",
@@ -60,6 +62,7 @@ class RuleBasedTriageAgent:
             summary=build_summary(request),
             suggestion=build_suggestion(risk_level),
             safety_notice=SAFETY_NOTICE,
+            source="rule_based",
         )
 
 
@@ -76,9 +79,10 @@ class DifyTriageAgent:
 
     def triage(self, request: TriageRequest) -> TriageResponse:
         if not self.api_base_url or not self.api_key:
-            return self.fallback.triage(request)
+            return self._fallback("missing_config", request)
 
         try:
+            logger.info("Calling Dify triage workflow")
             response = httpx.post(
                 f"{self.api_base_url.rstrip('/')}/workflows/run",
                 headers={
@@ -93,9 +97,19 @@ class DifyTriageAgent:
                 timeout=15,
             )
             response.raise_for_status()
-            return parse_dify_triage_response(response.json())
-        except (httpx.HTTPError, ValueError, TypeError, KeyError):
-            return self.fallback.triage(request)
+            result = parse_dify_triage_response(response.json())
+            logger.info("Dify triage workflow succeeded")
+            return result
+        except httpx.HTTPError as exc:
+            return self._fallback(type(exc).__name__, request)
+        except (ValueError, TypeError, KeyError) as exc:
+            return self._fallback(type(exc).__name__, request)
+
+    def _fallback(self, reason: str, request: TriageRequest) -> TriageResponse:
+        logger.warning("Dify triage fallback used: %s", reason)
+        return self.fallback.triage(request).model_copy(
+            update={"source": "dify_fallback"}
+        )
 
 
 rule_based_agent = RuleBasedTriageAgent()
@@ -154,6 +168,7 @@ def parse_dify_triage_response(payload: dict[str, Any]) -> TriageResponse:
         summary=outputs["summary"],
         suggestion=outputs["suggestion"],
         safety_notice=outputs.get("safety_notice") or SAFETY_NOTICE,
+        source="dify",
     )
     return response
 

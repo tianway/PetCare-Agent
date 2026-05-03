@@ -103,3 +103,4 @@ class TriageResponse(BaseModel):
     summary: str
     suggestion: str
     safety_notice: str
+    source: str = "rule_based"
