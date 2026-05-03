@@ -52,11 +52,30 @@ copy .env.example .env
 
 ### 3. 启动后端
 
+建议使用 Python 3.12 创建虚拟环境。先确认当前 `python` 指向：
+
+```powershell
+python --version
+where.exe python
+```
+
+如果显示的是 Python 3.12，可以直接执行：
+
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+如果 `python` 指向 Miniconda Python 3.13，且创建 venv 时遇到 `ensurepip` 权限问题，请改用本机 Python 3.12 解释器创建：
+
+```powershell
+cd backend
+C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
@@ -77,6 +96,22 @@ npm.cmd run dev
 ```
 
 前端地址：http://127.0.0.1:5173
+
+## 本地验证
+
+后端核心闭环测试使用 Python 内置 `unittest`，不需要额外安装 pytest：
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+```
+
+前端构建验证：
+
+```powershell
+cd frontend
+npm.cmd run build
+```
 
 ## 演示流程
 
@@ -114,4 +149,3 @@ npm.cmd run dev
 2. 接入 RagFlow 知识库，实现 RAG 优先、搜索兜底。
 3. 增加医生信息、服务价格、在售宠物、RBAC 和运营统计。
 4. 按 `docs/deployment.md` 升级到真实宠物医院生产部署。
-

@@ -1,3 +1,5 @@
+from typing import Protocol
+
 from app.schemas.petcare import ConsultationCreate, TriageRequest, TriageResponse
 
 
@@ -26,6 +28,45 @@ MEDIUM_RISK_KEYWORDS = {
 }
 
 SAFETY_NOTICE = "以上内容仅供预问诊和科普参考，不能替代专业兽医诊断。"
+
+
+class TriageAgent(Protocol):
+    def triage(self, request: TriageRequest) -> TriageResponse:
+        pass
+
+
+class RuleBasedTriageAgent:
+    def triage(self, request: TriageRequest) -> TriageResponse:
+        missing_fields = []
+        required = {
+            "pet_name": "宠物名称",
+            "species": "宠物种类",
+            "duration": "持续时间",
+            "mental_status": "精神状态",
+            "appetite": "食欲情况",
+            "excretion": "排便/排尿情况",
+        }
+        for field_name, label in required.items():
+            if not getattr(request, field_name):
+                missing_fields.append(label)
+
+        risk_level = classify_risk(request.text)
+        return TriageResponse(
+            risk_level=risk_level,
+            missing_fields=missing_fields,
+            summary=build_summary(request),
+            suggestion=build_suggestion(risk_level),
+            safety_notice=SAFETY_NOTICE,
+        )
+
+
+triage_agent = RuleBasedTriageAgent()
+
+
+def get_triage_agent(provider: str = "rule_based") -> TriageAgent:
+    if provider != "rule_based":
+        raise ValueError(f"Unsupported triage agent provider: {provider}")
+    return triage_agent
 
 
 def normalize_text(text: str) -> str:
@@ -102,24 +143,4 @@ def build_suggestion(risk_level: str) -> str:
 
 
 def triage(request: TriageRequest) -> TriageResponse:
-    missing_fields = []
-    required = {
-        "pet_name": "宠物名称",
-        "species": "宠物种类",
-        "duration": "持续时间",
-        "mental_status": "精神状态",
-        "appetite": "食欲情况",
-        "excretion": "排便/排尿情况",
-    }
-    for field_name, label in required.items():
-        if not getattr(request, field_name):
-            missing_fields.append(label)
-
-    risk_level = classify_risk(request.text)
-    return TriageResponse(
-        risk_level=risk_level,
-        missing_fields=missing_fields,
-        summary=build_summary(request),
-        suggestion=build_suggestion(risk_level),
-        safety_notice=SAFETY_NOTICE,
-    )
+    return get_triage_agent().triage(request)

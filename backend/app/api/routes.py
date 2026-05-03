@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.models.entities import Appointment, Consultation, Owner, Pet
 from app.schemas.petcare import (
@@ -16,7 +17,7 @@ from app.schemas.petcare import (
     TriageRequest,
     TriageResponse,
 )
-from app.services.triage import build_suggestion, build_summary, classify_risk, triage
+from app.services.triage import build_suggestion, build_summary, classify_risk, get_triage_agent
 
 router = APIRouter(prefix="/api")
 
@@ -114,10 +115,17 @@ def create_appointment(
 ) -> Appointment:
     if not db.get(Owner, payload.owner_id):
         raise HTTPException(status_code=404, detail="Owner not found")
-    if not db.get(Pet, payload.pet_id):
+    pet = db.get(Pet, payload.pet_id)
+    if not pet:
         raise HTTPException(status_code=404, detail="Pet not found")
-    if payload.consultation_id and not db.get(Consultation, payload.consultation_id):
-        raise HTTPException(status_code=404, detail="Consultation not found")
+    if pet.owner_id != payload.owner_id:
+        raise HTTPException(status_code=400, detail="Pet does not belong to owner")
+    if payload.consultation_id:
+        consultation = db.get(Consultation, payload.consultation_id)
+        if not consultation:
+            raise HTTPException(status_code=404, detail="Consultation not found")
+        if consultation.pet_id != payload.pet_id:
+            raise HTTPException(status_code=400, detail="Consultation does not belong to pet")
 
     appointment = Appointment(**payload.model_dump())
     db.add(appointment)
@@ -132,6 +140,12 @@ def list_appointments(db: Session = Depends(get_db)) -> list[Appointment]:
 
 
 @router.post("/agent/triage", response_model=TriageResponse)
-def triage_agent(payload: TriageRequest) -> TriageResponse:
-    return triage(payload)
-
+def triage_agent(
+    payload: TriageRequest,
+    settings: Settings = Depends(get_settings),
+) -> TriageResponse:
+    try:
+        agent = get_triage_agent(settings.agent_provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return agent.triage(payload)
