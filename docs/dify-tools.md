@@ -179,6 +179,37 @@ Workflow 的 `outputs` 建议直接返回以下字段；也可以把同样结构
 
 如果 Dify 未配置、返回 HTTP 错误或 payload 不符合上述结构，后端会记录最小日志并回退到内置规则分诊；日志不会记录 API key 或用户问诊原文。
 
+## 本地验证 Dify 是否生效
+
+配置 `.env`：
+
+```env
+AGENT_PROVIDER=dify
+DIFY_API_BASE_URL=https://api.dify.ai/v1
+DIFY_API_KEY=替换为 workflow API key
+```
+
+运行检查脚本：
+
+```powershell
+cd backend
+C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_dify_triage.py
+```
+
+输出里的 `source` 是关键判断：
+
+- `source=dify`：真实 Dify workflow 已命中。
+- `source=dify_fallback`：配置了 Dify provider，但实际已回退到内置规则。
+- `source=rule_based`：当前仍在使用内置规则 provider。
+
+联调验收时可以强制要求 Dify 命中：
+
+```powershell
+C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_dify_triage.py --require-dify
+```
+
+如果没有返回 `source=dify`，该命令会以退出码 `2` 失败。
+
 ## 安全边界
 
 - 不输出确诊结论。
