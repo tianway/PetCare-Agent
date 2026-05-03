@@ -1,7 +1,9 @@
 from datetime import datetime, timedelta
 import unittest
+from unittest.mock import patch
 
 from fastapi import HTTPException
+import httpx
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
@@ -72,6 +74,94 @@ class PetCareFlowTest(unittest.TestCase):
 
         self.assertIsInstance(agent, DifyTriageAgent)
         self.assertEqual(agent.triage(request), triage(request))
+
+    def test_dify_triage_agent_uses_workflow_response(self) -> None:
+        request = TriageRequest(text="cat has low appetite", pet_name="Snow", species="cat")
+        agent = DifyTriageAgent(
+            api_base_url="https://api.dify.ai/v1/",
+            api_key="test-key",
+        )
+
+        with patch("app.services.triage.httpx.post") as post:
+            post.return_value = httpx.Response(
+                200,
+                request=httpx.Request("POST", "https://api.dify.ai/v1/workflows/run"),
+                json={
+                    "data": {
+                        "outputs": {
+                            "risk_level": "medium",
+                            "missing_fields": ["duration"],
+                            "summary": "Dify summary",
+                            "suggestion": "Book a vet visit",
+                            "safety_notice": "For triage only",
+                        }
+                    }
+                },
+            )
+
+            response = agent.triage(request)
+
+        post.assert_called_once()
+        call = post.call_args
+        self.assertEqual(call.args[0], "https://api.dify.ai/v1/workflows/run")
+        self.assertEqual(call.kwargs["headers"]["Authorization"], "Bearer test-key")
+        self.assertEqual(call.kwargs["json"]["response_mode"], "blocking")
+        self.assertEqual(call.kwargs["json"]["inputs"]["pet_name"], "Snow")
+        self.assertEqual(response.risk_level, "medium")
+        self.assertEqual(response.missing_fields, ["duration"])
+        self.assertEqual(response.summary, "Dify summary")
+
+    def test_dify_triage_agent_accepts_json_result_output(self) -> None:
+        request = TriageRequest(text="dog cough", pet_name="Max", species="dog")
+        agent = DifyTriageAgent(
+            api_base_url="https://api.dify.ai/v1",
+            api_key="test-key",
+        )
+
+        with patch("app.services.triage.httpx.post") as post:
+            post.return_value = httpx.Response(
+                200,
+                request=httpx.Request("POST", "https://api.dify.ai/v1/workflows/run"),
+                json={
+                    "data": {
+                        "outputs": {
+                            "result": (
+                                '{"risk_level":"low","missing_fields":[],'
+                                '"summary":"Parsed summary",'
+                                '"suggestion":"Keep monitoring"}'
+                            )
+                        }
+                    }
+                },
+            )
+
+            response = agent.triage(request)
+
+        self.assertEqual(response.risk_level, "low")
+        self.assertEqual(response.summary, "Parsed summary")
+
+    def test_dify_triage_agent_falls_back_on_http_error(self) -> None:
+        request = TriageRequest(
+            text="cat has low appetite for 3 days",
+            pet_name="Snow",
+            species="cat",
+            duration="3 days",
+            mental_status="low",
+            appetite="low",
+            excretion="normal",
+        )
+        agent = DifyTriageAgent(
+            api_base_url="https://api.dify.ai/v1",
+            api_key="test-key",
+        )
+
+        with patch(
+            "app.services.triage.httpx.post",
+            side_effect=httpx.ConnectError("down"),
+        ):
+            response = agent.triage(request)
+
+        self.assertEqual(response, triage(request))
 
     def test_unknown_triage_agent_provider_is_rejected(self) -> None:
         with self.assertRaises(ValueError) as context:

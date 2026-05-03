@@ -1,4 +1,7 @@
-from typing import Protocol
+import json
+from typing import Any, Protocol
+
+import httpx
 
 from app.schemas.petcare import ConsultationCreate, TriageRequest, TriageResponse
 
@@ -72,8 +75,27 @@ class DifyTriageAgent:
         self.fallback = fallback or RuleBasedTriageAgent()
 
     def triage(self, request: TriageRequest) -> TriageResponse:
-        # External Dify workflow calls are intentionally deferred; keep MVP usable.
-        return self.fallback.triage(request)
+        if not self.api_base_url or not self.api_key:
+            return self.fallback.triage(request)
+
+        try:
+            response = httpx.post(
+                f"{self.api_base_url.rstrip('/')}/workflows/run",
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "inputs": request.model_dump(),
+                    "response_mode": "blocking",
+                    "user": "petcare-agent-backend",
+                },
+                timeout=15,
+            )
+            response.raise_for_status()
+            return parse_dify_triage_response(response.json())
+        except (httpx.HTTPError, ValueError, TypeError, KeyError):
+            return self.fallback.triage(request)
 
 
 rule_based_agent = RuleBasedTriageAgent()
@@ -111,6 +133,29 @@ def normalize_text(text: str) -> str:
     for old, new in replacements.items():
         normalized = normalized.replace(old, new)
     return normalized
+
+
+def parse_dify_triage_response(payload: dict[str, Any]) -> TriageResponse:
+    outputs = payload.get("data", {}).get("outputs", {})
+    if not isinstance(outputs, dict):
+        raise ValueError("Dify response outputs must be an object")
+
+    if isinstance(outputs.get("result"), str):
+        try:
+            result = json.loads(outputs["result"])
+        except json.JSONDecodeError:
+            result = {}
+        if isinstance(result, dict):
+            outputs = {**outputs, **result}
+
+    response = TriageResponse(
+        risk_level=outputs["risk_level"],
+        missing_fields=outputs.get("missing_fields") or [],
+        summary=outputs["summary"],
+        suggestion=outputs["suggestion"],
+        safety_notice=outputs.get("safety_notice") or SAFETY_NOTICE,
+    )
+    return response
 
 
 def has_positive_keyword(text: str, keyword: str) -> bool:

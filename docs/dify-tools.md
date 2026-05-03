@@ -5,7 +5,7 @@
 后端也预留了 `AGENT_PROVIDER` 配置：
 
 - `rule_based`：默认值，使用内置规则分诊。
-- `dify`：预留真实 Dify 工作流接入入口；当前还不会外呼 Dify，会自动回退到内置规则分诊，确保 MVP 演示不依赖外部平台。
+- `dify`：调用真实 Dify workflow；如果配置缺失、Dify 请求失败或返回结构不符合契约，会自动回退到内置规则分诊，确保 MVP 演示不依赖外部平台。
 
 ## 1. 预问诊风险分级
 
@@ -131,6 +131,47 @@
 -> 调用 /api/consultations
 -> 如用户预约，调用 /api/appointments
 ```
+
+## 后端 Dify provider 契约
+
+当 `AGENT_PROVIDER=dify` 时，后端会调用：
+
+```text
+POST {DIFY_API_BASE_URL}/workflows/run
+Authorization: Bearer {DIFY_API_KEY}
+```
+
+请求体：
+
+```json
+{
+  "inputs": {
+    "text": "...",
+    "pet_name": "...",
+    "species": "...",
+    "duration": "...",
+    "mental_status": "...",
+    "appetite": "...",
+    "excretion": "..."
+  },
+  "response_mode": "blocking",
+  "user": "petcare-agent-backend"
+}
+```
+
+Workflow 的 `outputs` 建议直接返回以下字段；也可以把同样结构的 JSON 字符串放在 `outputs.result`：
+
+```json
+{
+  "risk_level": "medium",
+  "missing_fields": ["duration"],
+  "summary": "Structured triage summary",
+  "suggestion": "Suggested next action",
+  "safety_notice": "For triage only; not a veterinary diagnosis"
+}
+```
+
+如果 Dify 未配置、返回 HTTP 错误或 payload 不符合上述结构，后端会回退到内置规则分诊。
 
 ## 安全边界
 
