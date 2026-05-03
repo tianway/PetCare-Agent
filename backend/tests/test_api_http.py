@@ -117,8 +117,27 @@ class PetCareHttpApiTest(unittest.TestCase):
         self.assertEqual(bad_appointment.status_code, 404)
         self.assertEqual(bad_appointment.json()["detail"], "Consultation not found")
 
-    def test_triage_endpoint_rejects_unknown_agent_provider(self) -> None:
+    def test_triage_endpoint_uses_dify_provider_fallback(self) -> None:
         app.dependency_overrides[get_settings] = lambda: Settings(agent_provider="dify")
+
+        response = self.client.post(
+            "/api/agent/triage",
+            json={
+                "text": "猫咪腹泻 3 天",
+                "pet_name": "雪球",
+                "species": "猫",
+                "duration": "3天",
+                "mental_status": "精神较差",
+                "appetite": "食欲下降",
+                "excretion": "腹泻",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["risk_level"], "中风险")
+
+    def test_triage_endpoint_rejects_unknown_agent_provider(self) -> None:
+        app.dependency_overrides[get_settings] = lambda: Settings(agent_provider="unknown")
 
         response = self.client.post(
             "/api/agent/triage",
@@ -128,7 +147,7 @@ class PetCareHttpApiTest(unittest.TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertEqual(
             response.json()["detail"],
-            "Unsupported triage agent provider: dify",
+            "Unsupported triage agent provider: unknown",
         )
 
 

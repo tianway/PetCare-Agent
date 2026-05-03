@@ -26,7 +26,7 @@ from app.schemas.petcare import (
     PetCreate,
     TriageRequest,
 )
-from app.services.triage import classify_risk, get_triage_agent, triage
+from app.services.triage import DifyTriageAgent, classify_risk, get_triage_agent, triage
 
 
 class PetCareFlowTest(unittest.TestCase):
@@ -58,13 +58,28 @@ class PetCareFlowTest(unittest.TestCase):
 
         self.assertEqual(get_triage_agent().triage(request), triage(request))
 
+    def test_dify_triage_agent_falls_back_to_rule_based_agent(self) -> None:
+        request = TriageRequest(
+            text="猫咪腹泻 3 天，食欲下降。",
+            pet_name="雪球",
+            species="猫",
+            duration="3天",
+            mental_status="精神较差",
+            appetite="食欲下降",
+            excretion="腹泻",
+        )
+        agent = get_triage_agent("dify")
+
+        self.assertIsInstance(agent, DifyTriageAgent)
+        self.assertEqual(agent.triage(request), triage(request))
+
     def test_unknown_triage_agent_provider_is_rejected(self) -> None:
         with self.assertRaises(ValueError) as context:
-            get_triage_agent("dify")
+            get_triage_agent("unknown")
 
         self.assertEqual(
             str(context.exception),
-            "Unsupported triage agent provider: dify",
+            "Unsupported triage agent provider: unknown",
         )
 
     def test_create_full_consultation_and_appointment_flow(self) -> None:

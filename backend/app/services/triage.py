@@ -60,13 +60,40 @@ class RuleBasedTriageAgent:
         )
 
 
-triage_agent = RuleBasedTriageAgent()
+class DifyTriageAgent:
+    def __init__(
+        self,
+        api_base_url: str = "",
+        api_key: str = "",
+        fallback: TriageAgent | None = None,
+    ) -> None:
+        self.api_base_url = api_base_url
+        self.api_key = api_key
+        self.fallback = fallback or RuleBasedTriageAgent()
+
+    def triage(self, request: TriageRequest) -> TriageResponse:
+        # External Dify workflow calls are intentionally deferred; keep MVP usable.
+        return self.fallback.triage(request)
 
 
-def get_triage_agent(provider: str = "rule_based") -> TriageAgent:
-    if provider != "rule_based":
+rule_based_agent = RuleBasedTriageAgent()
+
+
+def get_triage_agent(
+    provider: str = "rule_based",
+    dify_api_base_url: str = "",
+    dify_api_key: str = "",
+) -> TriageAgent:
+    if provider == "rule_based":
+        return rule_based_agent
+    if provider == "dify":
+        return DifyTriageAgent(
+            api_base_url=dify_api_base_url,
+            api_key=dify_api_key,
+            fallback=rule_based_agent,
+        )
+    else:
         raise ValueError(f"Unsupported triage agent provider: {provider}")
-    return triage_agent
 
 
 def normalize_text(text: str) -> str:

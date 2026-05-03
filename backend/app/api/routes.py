@@ -145,7 +145,11 @@ def triage_agent(
     settings: Settings = Depends(get_settings),
 ) -> TriageResponse:
     try:
-        agent = get_triage_agent(settings.agent_provider)
+        agent = get_triage_agent(
+            provider=settings.agent_provider,
+            dify_api_base_url=settings.dify_api_base_url,
+            dify_api_key=settings.dify_api_key,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return agent.triage(payload)
