@@ -27,6 +27,24 @@ FastAPI 后端
 - 网关：HTTPS、WAF、反向代理、访问日志。
 - Agent：Dify/RagFlow 独立部署或托管，通过 API 接入主系统。
 
+## Dify 生产配置
+
+后端通过环境变量选择分诊 provider：
+
+```env
+AGENT_PROVIDER=dify
+DIFY_API_BASE_URL=https://api.dify.ai/v1
+DIFY_API_KEY=替换为 workflow API key
+```
+
+配置要求：
+
+- `DIFY_API_BASE_URL` 不要包含尾部 `/workflows/run`，后端会自动拼接。
+- `DIFY_API_KEY` 只放在服务端环境变量或密钥管理服务里，不写入代码、前端或仓库。
+- Dify workflow 使用 blocking 模式返回，输出字段按 `docs/dify-tools.md` 的 provider 契约配置。
+- Dify 请求失败、配置缺失或输出结构异常时，后端会回退到内置规则分诊，并在响应里返回 `source=dify_fallback`。
+- 生产监控里要关注 `source=dify_fallback` 的比例；持续升高通常表示 Dify 服务、API key、workflow 输出或网络配置有问题。
+
 ## 连锁门店部署
 
 当服务多个医院或多个门店时再升级：
@@ -72,4 +90,3 @@ FastAPI 后端
 5. 后端部署到云服务器或容器服务。
 6. 执行数据库迁移。
 7. 检查健康接口和核心业务接口。
-
