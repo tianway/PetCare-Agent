@@ -134,7 +134,9 @@ class PetCareHttpApiTest(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["risk_level"], "中风险")
+        data = response.json()
+        self.assertEqual(data["risk_level"], "中风险")
+        self.assertEqual(data["source"], "dify_fallback")
 
     def test_triage_endpoint_rejects_unknown_agent_provider(self) -> None:
         app.dependency_overrides[get_settings] = lambda: Settings(agent_provider="unknown")
