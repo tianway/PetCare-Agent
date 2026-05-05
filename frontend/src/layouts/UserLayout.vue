@@ -1,5 +1,6 @@
 <script setup>
 import AppHeader from '../components/AppHeader.vue'
+import ChatFloatingBubble from '../components/ChatFloatingBubble.vue'
 </script>
 
 <template>
@@ -7,6 +8,7 @@ import AppHeader from '../components/AppHeader.vue'
   <main class="page">
     <RouterView />
   </main>
+  <ChatFloatingBubble />
 </template>
 
 <style scoped>
