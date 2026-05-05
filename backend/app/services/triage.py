@@ -163,7 +163,7 @@ def parse_dify_triage_response(payload: dict[str, Any]) -> TriageResponse:
             outputs = {**outputs, **result}
 
     response = TriageResponse(
-        risk_level=outputs["risk_level"],
+        risk_level=normalize_risk_level(outputs["risk_level"]),
         missing_fields=outputs.get("missing_fields") or [],
         summary=outputs["summary"],
         suggestion=outputs["suggestion"],
@@ -171,6 +171,18 @@ def parse_dify_triage_response(payload: dict[str, Any]) -> TriageResponse:
         source="dify",
     )
     return response
+
+
+def normalize_risk_level(risk_level: str) -> str:
+    labels = {
+        "high": "高风险",
+        "medium": "中风险",
+        "low": "低风险",
+        "高风险": "高风险",
+        "中风险": "中风险",
+        "低风险": "低风险",
+    }
+    return labels.get(str(risk_level).strip().lower(), risk_level)
 
 
 def has_positive_keyword(text: str, keyword: str) -> bool:

@@ -112,7 +112,7 @@ class PetCareFlowTest(unittest.TestCase):
         self.assertEqual(call.kwargs["headers"]["Authorization"], "Bearer test-key")
         self.assertEqual(call.kwargs["json"]["response_mode"], "blocking")
         self.assertEqual(call.kwargs["json"]["inputs"]["pet_name"], "Snow")
-        self.assertEqual(response.risk_level, "medium")
+        self.assertEqual(response.risk_level, "中风险")
         self.assertEqual(response.missing_fields, ["duration"])
         self.assertEqual(response.summary, "Dify summary")
         self.assertEqual(response.source, "dify")
@@ -143,7 +143,7 @@ class PetCareFlowTest(unittest.TestCase):
 
             response = agent.triage(request)
 
-        self.assertEqual(response.risk_level, "low")
+        self.assertEqual(response.risk_level, "低风险")
         self.assertEqual(response.summary, "Parsed summary")
         self.assertEqual(response.source, "dify")
 
@@ -200,7 +200,7 @@ class PetCareFlowTest(unittest.TestCase):
                 vomiting="无呕吐",
                 medical_history="暂无已知病史",
             ),
-            settings=Settings(),
+            settings=Settings(_env_file=None),
         )
 
         owner = create_or_get_owner(
