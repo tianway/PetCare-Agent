@@ -231,6 +231,7 @@ async function saveCaseData() {
       risk_level: triageResult.value?.risk_level,
       summary: triageResult.value?.summary,
       suggestion: triageResult.value?.suggestion,
+      source: triageResult.value?.source,
     }),
   })
 }
@@ -433,17 +434,19 @@ onMounted(() => {
                 <th>ID</th>
                 <th>宠物ID</th>
                 <th>风险</th>
+                <th>来源</th>
                 <th>摘要</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="!admin.consultations.length">
-                <td class="empty-row" colspan="4">暂无问诊记录</td>
+                <td class="empty-row" colspan="5">暂无问诊记录</td>
               </tr>
               <tr v-for="item in admin.consultations" :key="item.id">
                 <td>{{ item.id }}</td>
                 <td>{{ item.pet_id }}</td>
                 <td>{{ riskLevelLabel(item.risk_level) }}</td>
+                <td><span class="source-pill">{{ triageSourceLabel(item.source) }}</span></td>
                 <td>
                   <ul class="summary-list compact">
                     <li v-for="line in summaryLines(item.summary)" :key="line">{{ line }}</li>

@@ -88,10 +88,13 @@ class PetCareHttpApiTest(unittest.TestCase):
                 "risk_level": triage_data["risk_level"],
                 "summary": triage_data["summary"],
                 "suggestion": triage_data["suggestion"],
+                "source": triage_data["source"],
             },
         )
         self.assertEqual(consultation.status_code, 201)
-        consultation_id = consultation.json()["id"]
+        consultation_data = consultation.json()
+        consultation_id = consultation_data["id"]
+        self.assertEqual(consultation_data["source"], triage_data["source"])
 
         appointment = self.client.post(
             "/api/appointments",

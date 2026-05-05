@@ -61,6 +61,7 @@ class Consultation(Base):
     risk_level: Mapped[str] = mapped_column(String(40), nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     suggestion: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(String(40), default="rule_based", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     pet: Mapped[Pet] = relationship(back_populates="consultations")
@@ -91,4 +92,3 @@ class AdminUser(Base):
     role: Mapped[str] = mapped_column(String(30), nullable=False, default="reception")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-

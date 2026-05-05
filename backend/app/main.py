@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
 
 from app.api.routes import router
 from app.core.config import get_settings
@@ -26,7 +27,23 @@ app.add_middleware(
 @app.on_event("startup")
 def create_tables() -> None:
     Base.metadata.create_all(bind=engine)
+    ensure_consultation_source_column()
+
+
+def ensure_consultation_source_column() -> None:
+    inspector = inspect(engine)
+    if not inspector.has_table("consultation"):
+        return
+    columns = {column["name"] for column in inspector.get_columns("consultation")}
+    if "source" in columns:
+        return
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE consultation "
+                "ADD COLUMN source VARCHAR(40) NOT NULL DEFAULT 'rule_based'"
+            )
+        )
 
 
 app.include_router(router)
-
