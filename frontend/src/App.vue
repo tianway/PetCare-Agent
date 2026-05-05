@@ -44,7 +44,7 @@ const loading = computed(() => Boolean(pendingAction.value))
 const latestStatus = computed(() => {
   if (saved.appointment) return `预约已创建，预约编号：${saved.appointment.id}`
   if (saved.consultation) return `问诊记录已保存，记录编号：${saved.consultation.id}`
-  if (triageResult.value) return `预问诊完成，风险等级：${triageResult.value.risk_level}`
+  if (triageResult.value) return `预问诊完成，风险等级：${riskLevelLabel(triageResult.value.risk_level)}`
   return '等待开始预问诊'
 })
 
@@ -63,6 +63,18 @@ function appointmentStatusLabel(status) {
     cancelled: '已取消',
   }
   return labels[status] || status || '-'
+}
+
+function riskLevelLabel(riskLevel) {
+  const labels = {
+    high: '高风险',
+    medium: '中风险',
+    low: '低风险',
+    高风险: '高风险',
+    中风险: '中风险',
+    低风险: '低风险',
+  }
+  return labels[riskLevel] || riskLevel || '-'
 }
 
 function triageSourceLabel(source) {
@@ -356,7 +368,7 @@ onMounted(() => {
         <template v-if="triageResult">
           <dl>
             <dt>风险等级</dt>
-            <dd><span class="badge">{{ triageResult.risk_level }}</span></dd>
+            <dd><span class="badge">{{ riskLevelLabel(triageResult.risk_level) }}</span></dd>
             <dt>分诊来源</dt>
             <dd><span class="source-pill">{{ triageSourceLabel(triageResult.source) }}</span></dd>
             <dt>缺失字段</dt>
@@ -431,7 +443,7 @@ onMounted(() => {
               <tr v-for="item in admin.consultations" :key="item.id">
                 <td>{{ item.id }}</td>
                 <td>{{ item.pet_id }}</td>
-                <td>{{ item.risk_level }}</td>
+                <td>{{ riskLevelLabel(item.risk_level) }}</td>
                 <td>
                   <ul class="summary-list compact">
                     <li v-for="line in summaryLines(item.summary)" :key="line">{{ line }}</li>
