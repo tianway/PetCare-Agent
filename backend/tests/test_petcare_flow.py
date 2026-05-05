@@ -29,6 +29,12 @@ from app.schemas.petcare import (
     TriageRequest,
 )
 from app.services.triage import DifyTriageAgent, classify_risk, get_triage_agent, triage
+from scripts.check_demo_readiness import (
+    CHINESE_RISK_LEVELS,
+    CheckResult,
+    build_demo_request,
+    print_result,
+)
 
 
 class PetCareFlowTest(unittest.TestCase):
@@ -59,6 +65,17 @@ class PetCareFlowTest(unittest.TestCase):
         )
 
         self.assertEqual(get_triage_agent().triage(request), triage(request))
+
+    def test_demo_readiness_request_and_result_output(self) -> None:
+        request = build_demo_request()
+
+        self.assertEqual(request.pet_name, "雪球")
+        self.assertIn(triage(request).risk_level, CHINESE_RISK_LEVELS)
+
+        with patch("builtins.print") as mocked_print:
+            print_result(CheckResult("triage_source", True, "source=dify"))
+
+        mocked_print.assert_called_once_with("[PASS] triage_source: source=dify")
 
     def test_dify_triage_agent_falls_back_to_rule_based_agent(self) -> None:
         request = TriageRequest(

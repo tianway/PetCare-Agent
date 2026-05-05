@@ -113,6 +113,15 @@ cd frontend
 npm.cmd run build
 ```
 
+真实 Dify 演示前检查：
+
+```powershell
+cd backend
+C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_demo_readiness.py
+```
+
+该脚本会检查后端 health、Dify 配置、`source=dify` 和中文风险等级；如果任一关键项失败，会以非 0 状态退出。
+
 ## 演示流程
 
 1. 打开前端。

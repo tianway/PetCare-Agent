@@ -16,7 +16,29 @@ DIFY_API_KEY=替换为 workflow API key
 - Dify workflow 使用 blocking 模式返回，输出字段符合 `docs/dify-tools.md` 的后端 Dify provider 契约。
 - MySQL、后端和前端均已启动。
 
-## 命令验收
+## 演示前检查
+
+在 `backend` 目录运行：
+
+```powershell
+C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_demo_readiness.py
+```
+
+通过标准：
+
+- 输出包含 `[PASS] backend_health`。
+- 输出包含 `[PASS] dify_config`。
+- 输出包含 `[PASS] triage_source: source=dify`。
+- 输出包含 `[PASS] risk_level_chinese`。
+- 末尾输出 `result=ok`。
+
+如果只想验证 Dify triage，不检查后端服务是否已启动，可以运行：
+
+```powershell
+C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_demo_readiness.py --skip-health
+```
+
+## 单点命令验收
 
 在 `backend` 目录运行：
 
