@@ -232,6 +232,7 @@ class PetCareFlowTest(unittest.TestCase):
                 risk_level=triage.risk_level,
                 summary=triage.summary,
                 suggestion=triage.suggestion,
+                source=triage.source,
             ),
             db=self.session,
         )
@@ -247,11 +248,37 @@ class PetCareFlowTest(unittest.TestCase):
         )
 
         self.assertEqual(triage.risk_level, "中风险")
+        self.assertEqual(consultation.source, "rule_based")
         self.assertIn("宠物名称：雪球", consultation.summary)
         self.assertEqual(appointment.status, "pending")
         self.assertEqual(len(list_pets(db=self.session)), 1)
         self.assertEqual(len(list_consultations(db=self.session)), 1)
         self.assertEqual(len(list_appointments(db=self.session)), 1)
+
+    def test_create_consultation_persists_triage_source(self) -> None:
+        owner = create_or_get_owner(
+            OwnerCreate(name="张女士", phone="13800000000"),
+            db=self.session,
+        )
+        pet = create_pet(
+            PetCreate(owner_id=owner.id, name="雪球", species="猫"),
+            db=self.session,
+        )
+
+        consultation = create_consultation(
+            ConsultationCreate(
+                pet_id=pet.id,
+                main_symptom="猫咪腹泻 3 天",
+                risk_level="中风险",
+                summary="Dify summary",
+                suggestion="Book a visit",
+                source="dify",
+            ),
+            db=self.session,
+        )
+
+        self.assertEqual(consultation.source, "dify")
+        self.assertEqual(list_consultations(db=self.session)[0].source, "dify")
 
     def test_create_appointment_rejects_pet_from_another_owner(self) -> None:
         owner = create_or_get_owner(

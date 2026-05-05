@@ -82,10 +82,11 @@ def create_consultation(
     summary = payload.summary or build_summary(payload)
     suggestion = payload.suggestion or build_suggestion(risk_level)
     consultation = Consultation(
-        **payload.model_dump(exclude={"risk_level", "summary", "suggestion"}),
+        **payload.model_dump(exclude={"risk_level", "summary", "suggestion", "source"}),
         risk_level=risk_level,
         summary=summary,
         suggestion=suggestion,
+        source=payload.source,
     )
     db.add(consultation)
     db.commit()

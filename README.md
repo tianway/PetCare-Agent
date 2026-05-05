@@ -8,21 +8,21 @@
 用户预问诊 -> 结构化摘要和风险分级 -> 建档入库 -> 预约 -> 后台可见
 ```
 
-当前版本先用后端模拟 Dify 预问诊能力，预留 Dify / RagFlow 接口契约，避免 Agent 平台环境阻塞业务系统开发。
+当前版本已支持接入真实 Dify workflow，并保留内置规则分诊作为回退，避免 Agent 平台异常阻塞业务系统演示。
 
 ## 技术栈
 
 - 前端：Vue 3 + Vite
 - 后端：FastAPI + SQLAlchemy
 - 数据库：MySQL 8 Docker 容器
-- Agent：第一版接口预留，后续接入 Dify / RagFlow
+- Agent：真实 Dify workflow + 内置规则回退，后续接入 RagFlow
 
 ## 目录结构
 
 ```text
 backend/        FastAPI 后端
 frontend/       Vue 前端和后台 MVP
-docs/           Dify 契约、演示流程、部署说明
+docs/           Dify 契约、演示验收、部署说明
 .github/        PR 模板
 docker-compose.yml
 .env.example
@@ -145,7 +145,7 @@ npm.cmd run build
 
 ## 后续路线
 
-1. 接入真实 Dify 工作流。
-2. 接入 RagFlow 知识库，实现 RAG 优先、搜索兜底。
-3. 增加医生信息、服务价格、在售宠物、RBAC 和运营统计。
+1. 接入 RagFlow 知识库，实现 RAG 优先、搜索兜底。
+2. 增加医生信息、服务价格、在售宠物、RBAC 和运营统计。
+3. 持续记录 `source` 字段，监控 Dify 命中和回退比例。
 4. 按 `docs/deployment.md` 升级到真实宠物医院生产部署。

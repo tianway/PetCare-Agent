@@ -45,6 +45,7 @@ class ConsultationCreate(BaseModel):
     risk_level: Optional[str] = None
     summary: Optional[str] = None
     suggestion: Optional[str] = None
+    source: str = "rule_based"
 
 
 class ConsultationRead(BaseModel):
@@ -60,6 +61,7 @@ class ConsultationRead(BaseModel):
     risk_level: str
     summary: str
     suggestion: str
+    source: str
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

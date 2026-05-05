@@ -96,11 +96,12 @@
   "medical_history": "暂无已知病史",
   "risk_level": "中风险",
   "summary": "宠物名称：雪球；种类：猫；主要描述：猫咪腹泻 3 天...",
-  "suggestion": "建议尽快预约宠物医生检查。"
+  "suggestion": "建议尽快预约宠物医生检查。",
+  "source": "dify"
 }
 ```
 
-说明：`risk_level`、`summary`、`suggestion` 可由 Dify 传入；如不传，后端会用内置规则生成基础值。
+说明：`risk_level`、`summary`、`suggestion`、`source` 可由 Dify 预问诊结果传入；如不传，后端会用内置规则生成基础值，`source` 默认为 `rule_based`。
 
 ## 5. 创建预约
 
