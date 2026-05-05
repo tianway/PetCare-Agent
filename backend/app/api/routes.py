@@ -1,19 +1,40 @@
+from datetime import datetime, time
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.models.entities import Appointment, Consultation, Owner, Pet
+from app.models.entities import (
+    Appointment,
+    Consultation,
+    Doctor,
+    Owner,
+    Pet,
+    SalePet,
+    ServicePrice,
+)
 from app.schemas.petcare import (
     AppointmentCreate,
     AppointmentRead,
     ConsultationCreate,
     ConsultationRead,
+    DoctorCreate,
+    DoctorRead,
+    DoctorUpdate,
     OwnerCreate,
     OwnerRead,
     PetCreate,
     PetRead,
+    SalePetCreate,
+    SalePetRead,
+    SalePetUpdate,
+    ServicePriceCreate,
+    ServicePriceRead,
+    ServicePriceUpdate,
+    StatisticsResponse,
     TriageRequest,
     TriageResponse,
 )
@@ -154,3 +175,217 @@ def triage_agent(
     except ValueError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return agent.triage(payload)
+
+
+# ---------------------------------------------------------------------------
+# Doctor / ServicePrice / SalePet — public read + admin write
+# ---------------------------------------------------------------------------
+
+
+@router.get("/doctors", response_model=list[DoctorRead])
+def list_doctors(
+    active_only: bool = True,
+    db: Session = Depends(get_db),
+) -> list[Doctor]:
+    statement = select(Doctor).order_by(Doctor.id.asc())
+    if active_only:
+        statement = statement.where(Doctor.is_active.is_(True))
+    return list(db.scalars(statement).all())
+
+
+@router.get("/doctors/{doctor_id}", response_model=DoctorRead)
+def get_doctor(doctor_id: int, db: Session = Depends(get_db)) -> Doctor:
+    doctor = db.get(Doctor, doctor_id)
+    if not doctor:
+        raise HTTPException(status_code=404, detail="Doctor not found")
+    return doctor
+
+
+@router.get("/service-prices", response_model=list[ServicePriceRead])
+def list_service_prices(
+    category: Optional[str] = None,
+    active_only: bool = True,
+    db: Session = Depends(get_db),
+) -> list[ServicePrice]:
+    statement = select(ServicePrice).order_by(ServicePrice.category.asc(), ServicePrice.id.asc())
+    if active_only:
+        statement = statement.where(ServicePrice.is_active.is_(True))
+    if category:
+        statement = statement.where(ServicePrice.category == category)
+    return list(db.scalars(statement).all())
+
+
+@router.get("/sale-pets", response_model=list[SalePetRead])
+def list_sale_pets(
+    species: Optional[str] = None,
+    available_only: bool = True,
+    db: Session = Depends(get_db),
+) -> list[SalePet]:
+    statement = select(SalePet).order_by(SalePet.created_at.desc())
+    if available_only:
+        statement = statement.where(SalePet.status == "available")
+    if species:
+        statement = statement.where(SalePet.species == species)
+    return list(db.scalars(statement).all())
+
+
+@router.post(
+    "/admin/doctors",
+    response_model=DoctorRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def admin_create_doctor(payload: DoctorCreate, db: Session = Depends(get_db)) -> Doctor:
+    doctor = Doctor(**payload.model_dump())
+    db.add(doctor)
+    db.commit()
+    db.refresh(doctor)
+    return doctor
+
+
+@router.put("/admin/doctors/{doctor_id}", response_model=DoctorRead)
+def admin_update_doctor(
+    doctor_id: int,
+    payload: DoctorUpdate,
+    db: Session = Depends(get_db),
+) -> Doctor:
+    doctor = db.get(Doctor, doctor_id)
+    if not doctor:
+        raise HTTPException(status_code=404, detail="Doctor not found")
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(doctor, field, value)
+    db.commit()
+    db.refresh(doctor)
+    return doctor
+
+
+@router.post(
+    "/admin/service-prices",
+    response_model=ServicePriceRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def admin_create_service_price(
+    payload: ServicePriceCreate,
+    db: Session = Depends(get_db),
+) -> ServicePrice:
+    price = ServicePrice(**payload.model_dump())
+    db.add(price)
+    db.commit()
+    db.refresh(price)
+    return price
+
+
+@router.put("/admin/service-prices/{price_id}", response_model=ServicePriceRead)
+def admin_update_service_price(
+    price_id: int,
+    payload: ServicePriceUpdate,
+    db: Session = Depends(get_db),
+) -> ServicePrice:
+    price = db.get(ServicePrice, price_id)
+    if not price:
+        raise HTTPException(status_code=404, detail="Service price not found")
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(price, field, value)
+    db.commit()
+    db.refresh(price)
+    return price
+
+
+@router.post(
+    "/admin/sale-pets",
+    response_model=SalePetRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def admin_create_sale_pet(payload: SalePetCreate, db: Session = Depends(get_db)) -> SalePet:
+    sale_pet = SalePet(**payload.model_dump())
+    db.add(sale_pet)
+    db.commit()
+    db.refresh(sale_pet)
+    return sale_pet
+
+
+@router.put("/admin/sale-pets/{sale_pet_id}", response_model=SalePetRead)
+def admin_update_sale_pet(
+    sale_pet_id: int,
+    payload: SalePetUpdate,
+    db: Session = Depends(get_db),
+) -> SalePet:
+    sale_pet = db.get(SalePet, sale_pet_id)
+    if not sale_pet:
+        raise HTTPException(status_code=404, detail="Sale pet not found")
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(sale_pet, field, value)
+    db.commit()
+    db.refresh(sale_pet)
+    return sale_pet
+
+
+@router.get("/admin/statistics", response_model=StatisticsResponse)
+def admin_statistics(db: Session = Depends(get_db)) -> StatisticsResponse:
+    today_start = datetime.combine(datetime.now().date(), time.min)
+
+    total_owners = db.scalar(select(func.count()).select_from(Owner)) or 0
+    total_pets = db.scalar(select(func.count()).select_from(Pet)) or 0
+    total_consultations = db.scalar(select(func.count()).select_from(Consultation)) or 0
+    consultations_today = (
+        db.scalar(
+            select(func.count())
+            .select_from(Consultation)
+            .where(Consultation.created_at >= today_start)
+        )
+        or 0
+    )
+
+    risk_rows = db.execute(
+        select(Consultation.risk_level, func.count())
+        .group_by(Consultation.risk_level)
+    ).all()
+    consultations_by_risk = {risk: count for risk, count in risk_rows}
+
+    source_rows = db.execute(
+        select(Consultation.source, func.count())
+        .group_by(Consultation.source)
+    ).all()
+    consultations_by_source = {source: count for source, count in source_rows}
+
+    total_appointments = db.scalar(select(func.count()).select_from(Appointment)) or 0
+    pending_appointments = (
+        db.scalar(
+            select(func.count())
+            .select_from(Appointment)
+            .where(Appointment.status == "pending")
+        )
+        or 0
+    )
+
+    total_doctors = (
+        db.scalar(select(func.count()).select_from(Doctor).where(Doctor.is_active.is_(True))) or 0
+    )
+    total_service_items = (
+        db.scalar(
+            select(func.count()).select_from(ServicePrice).where(ServicePrice.is_active.is_(True))
+        )
+        or 0
+    )
+    total_sale_pets_available = (
+        db.scalar(
+            select(func.count()).select_from(SalePet).where(SalePet.status == "available")
+        )
+        or 0
+    )
+
+    return StatisticsResponse(
+        total_owners=total_owners,
+        total_pets=total_pets,
+        total_consultations=total_consultations,
+        consultations_today=consultations_today,
+        consultations_by_risk=consultations_by_risk,
+        consultations_by_source=consultations_by_source,
+        total_appointments=total_appointments,
+        pending_appointments=pending_appointments,
+        total_doctors=total_doctors,
+        total_service_items=total_service_items,
+        total_sale_pets_available=total_sale_pets_available,
+    )

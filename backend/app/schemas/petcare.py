@@ -106,3 +106,119 @@ class TriageResponse(BaseModel):
     suggestion: str
     safety_notice: str
     source: str = "rule_based"
+
+
+class DoctorBase(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    title: Optional[str] = Field(default=None, max_length=80)
+    specialty: Optional[str] = Field(default=None, max_length=120)
+    years_of_experience: Optional[int] = Field(default=None, ge=0, le=80)
+    bio: Optional[str] = None
+    phone: Optional[str] = Field(default=None, max_length=30)
+    avatar_url: Optional[str] = Field(default=None, max_length=255)
+    is_active: bool = True
+
+
+class DoctorCreate(DoctorBase):
+    pass
+
+
+class DoctorUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    title: Optional[str] = Field(default=None, max_length=80)
+    specialty: Optional[str] = Field(default=None, max_length=120)
+    years_of_experience: Optional[int] = Field(default=None, ge=0, le=80)
+    bio: Optional[str] = None
+    phone: Optional[str] = Field(default=None, max_length=30)
+    avatar_url: Optional[str] = Field(default=None, max_length=255)
+    is_active: Optional[bool] = None
+
+
+class DoctorRead(DoctorBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ServicePriceBase(BaseModel):
+    category: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=120)
+    description: Optional[str] = None
+    price: float = Field(ge=0)
+    unit: Optional[str] = Field(default=None, max_length=20)
+    is_active: bool = True
+
+
+class ServicePriceCreate(ServicePriceBase):
+    pass
+
+
+class ServicePriceUpdate(BaseModel):
+    category: Optional[str] = Field(default=None, min_length=1, max_length=40)
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    description: Optional[str] = None
+    price: Optional[float] = Field(default=None, ge=0)
+    unit: Optional[str] = Field(default=None, max_length=20)
+    is_active: Optional[bool] = None
+
+
+class ServicePriceRead(ServicePriceBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SalePetBase(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    species: str = Field(min_length=1, max_length=40)
+    breed: Optional[str] = Field(default=None, max_length=80)
+    age: Optional[str] = Field(default=None, max_length=40)
+    gender: Optional[str] = Field(default=None, max_length=20)
+    color: Optional[str] = Field(default=None, max_length=40)
+    price: float = Field(ge=0)
+    description: Optional[str] = None
+    photo_url: Optional[str] = Field(default=None, max_length=255)
+    status: str = Field(default="available", max_length=20)
+
+
+class SalePetCreate(SalePetBase):
+    pass
+
+
+class SalePetUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    species: Optional[str] = Field(default=None, min_length=1, max_length=40)
+    breed: Optional[str] = Field(default=None, max_length=80)
+    age: Optional[str] = Field(default=None, max_length=40)
+    gender: Optional[str] = Field(default=None, max_length=20)
+    color: Optional[str] = Field(default=None, max_length=40)
+    price: Optional[float] = Field(default=None, ge=0)
+    description: Optional[str] = None
+    photo_url: Optional[str] = Field(default=None, max_length=255)
+    status: Optional[str] = Field(default=None, max_length=20)
+
+
+class SalePetRead(SalePetBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class StatisticsResponse(BaseModel):
+    total_owners: int
+    total_pets: int
+    total_consultations: int
+    consultations_today: int
+    consultations_by_risk: dict[str, int]
+    consultations_by_source: dict[str, int]
+    total_appointments: int
+    pending_appointments: int
+    total_doctors: int
+    total_service_items: int
+    total_sale_pets_available: int
