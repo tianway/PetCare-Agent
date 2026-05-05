@@ -6,7 +6,7 @@
 - **分支**: `dev` → 已 push 到 origin/dev
 - **commit 范围**: `a872f07..9089ca6`（3 个本轮 commit）
 - **时间**: 2026/05/05
-- **接手起点**: phase-c-rewire-handoff.md（上一轮 Agent 留下的未 commit 改动 + #2/#3 待验证清单）
+- **接手起点**: 上一轮 rewire 收尾 Agent 留下的未 commit 改动（layout 拆分 + #2/#3 待验证清单）
 
 ---
 
@@ -48,7 +48,7 @@
 
 ---
 
-## 与 phase-c-rewire-handoff.md 的核对
+## 与上一轮 rewire 交接清单的核对
 
 | 交接清单项 | 状态 | 备注 |
 |---|---|---|
@@ -72,7 +72,7 @@
 
 ### 2. #7 后端接口缺失
 
-phase-c-rewire-handoff.md 标注"#7 等后端补 PUT /api/appointments/{id}"。本轮调研后确认后端确实没有此接口，决定**一并补齐**。理由：阶段 D 给所有 admin 接口加守卫时是统一动作，先建好接口届时一起加权限，避免来回改。
+phase-c-rewire 交接标注"#7 等后端补 PUT /api/appointments/{id}"。本轮调研后确认后端确实没有此接口，决定**一并补齐**。理由：阶段 D 给所有 admin 接口加守卫时是统一动作，先建好接口届时一起加权限，避免来回改。
 
 ---
 
