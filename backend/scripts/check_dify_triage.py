@@ -39,6 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--mental-status", default="精神较差")
     parser.add_argument("--appetite", default="食欲下降")
     parser.add_argument("--excretion", default="腹泻，无便血")
+    parser.add_argument("--vomiting", default="无呕吐")
+    parser.add_argument("--medical-history", default="暂无已知病史")
     return parser
 
 
@@ -53,6 +55,8 @@ def main() -> int:
         mental_status=args.mental_status,
         appetite=args.appetite,
         excretion=args.excretion,
+        vomiting=args.vomiting,
+        medical_history=args.medical_history,
     )
     agent = get_triage_agent(
         provider=settings.agent_provider,
