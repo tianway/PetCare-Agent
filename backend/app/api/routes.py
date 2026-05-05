@@ -19,6 +19,8 @@ from app.models.entities import (
 from app.schemas.petcare import (
     AppointmentCreate,
     AppointmentRead,
+    ChatRequest,
+    ChatResponse,
     ConsultationCreate,
     ConsultationRead,
     DoctorCreate,
@@ -38,6 +40,7 @@ from app.schemas.petcare import (
     TriageRequest,
     TriageResponse,
 )
+from app.services.chat import get_chat_agent
 from app.services.triage import build_suggestion, build_summary, classify_risk, get_triage_agent
 
 router = APIRouter(prefix="/api")
@@ -175,6 +178,31 @@ def triage_agent(
     except ValueError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return agent.triage(payload)
+
+
+@router.post("/agent/chat", response_model=ChatResponse)
+def agent_chat(
+    payload: ChatRequest,
+    settings: Settings = Depends(get_settings),
+) -> ChatResponse:
+    """Multi-turn conversational endpoint.
+
+    Forwards user message + conversation_id to Dify chat-messages. Falls back
+    to direct RagFlow retrieval (no LLM) when Dify is unreachable, or to a
+    safety-only message when both are down.
+    """
+    try:
+        agent = get_chat_agent(
+            provider=settings.agent_provider,
+            dify_api_base_url=settings.dify_api_base_url,
+            dify_api_key=settings.dify_api_key,
+            ragflow_api_base_url=settings.ragflow_api_base_url,
+            ragflow_api_key=settings.ragflow_api_key,
+            ragflow_dataset_ids=settings.ragflow_dataset_id_list,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return agent.chat(payload)
 
 
 # ---------------------------------------------------------------------------

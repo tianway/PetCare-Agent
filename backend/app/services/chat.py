@@ -1,0 +1,242 @@
+"""Conversational agent layer.
+
+Single entry point: `ChatAgent.chat(ChatRequest) -> ChatResponse`.
+
+The runtime path is:
+
+    ChatRequest
+        ├── DifyChatAgent                 (preferred — handles intent + multi-turn)
+        │       └── on failure → RagFlow-only fallback
+        └── RagFlowOnlyAgent              (when AGENT_PROVIDER=rule_based or dify down)
+                └── on failure → safety-notice fallback
+
+The Dify workflow itself owns intent routing, tool calls, RAG, web search
+and risk grading. This backend layer is intentionally thin: it forwards
+the user's message + conversation_id to Dify and parses the response.
+The local fallbacks exist so the chat endpoint never returns a 500 when
+Dify is unreachable.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, Optional, Protocol
+
+import httpx
+
+from app.schemas.petcare import ChatCitation, ChatRequest, ChatResponse
+from app.services.rag import RagFlowClient, build_rag_answer
+from app.services.triage import SAFETY_NOTICE
+
+logger = logging.getLogger(__name__)
+
+
+FALLBACK_SAFETY_MESSAGE = (
+    "智能助手暂时不可用。如果是宠物紧急症状（呼吸困难、抽搐、持续呕吐、便血、误食等），"
+    "请立即联系宠物医院或前往急诊。"
+)
+
+
+class ChatAgent(Protocol):
+    def chat(self, request: ChatRequest) -> ChatResponse: ...
+
+
+class RagFlowOnlyAgent:
+    """Last-resort agent: pure retrieval with no LLM in the loop."""
+
+    def __init__(self, rag_client: RagFlowClient) -> None:
+        self.rag_client = rag_client
+
+    def chat(self, request: ChatRequest) -> ChatResponse:
+        if not self.rag_client.is_configured:
+            return ChatResponse(
+                reply=FALLBACK_SAFETY_MESSAGE,
+                conversation_id=request.conversation_id,
+                source="fallback_safety",
+                safety_notice=SAFETY_NOTICE,
+            )
+
+        chunks = self.rag_client.retrieve(request.message)
+        if not chunks:
+            return ChatResponse(
+                reply=FALLBACK_SAFETY_MESSAGE,
+                conversation_id=request.conversation_id,
+                source="fallback_safety",
+                safety_notice=SAFETY_NOTICE,
+            )
+        return ChatResponse(
+            reply=build_rag_answer(request.message, chunks),
+            conversation_id=request.conversation_id,
+            intent="knowledge",
+            source="rag_only",
+            safety_notice=SAFETY_NOTICE,
+            citations=[
+                ChatCitation(
+                    document_name=chunk.document_name,
+                    chunk_text=chunk.content,
+                    score=chunk.similarity,
+                )
+                for chunk in chunks
+            ],
+        )
+
+
+class DifyChatAgent:
+    """Forwards user messages to Dify's `/chat-messages` endpoint.
+
+    The Dify workflow / chat assistant must be configured in the Dify console
+    to handle intent routing and tool calls. We just keep `conversation_id`
+    sticky for multi-turn and parse `answer` + `metadata.retriever_resources`.
+    """
+
+    def __init__(
+        self,
+        api_base_url: str = "",
+        api_key: str = "",
+        fallback: ChatAgent | None = None,
+        timeout: float = 30.0,
+    ) -> None:
+        self.api_base_url = api_base_url.rstrip("/")
+        self.api_key = api_key
+        self.fallback = fallback
+        self.timeout = timeout
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.api_base_url and self.api_key)
+
+    def chat(self, request: ChatRequest) -> ChatResponse:
+        if not self.is_configured:
+            return self._fallback("missing_config", request)
+
+        inputs: dict[str, Any] = {}
+        if request.intent_hint:
+            inputs["intent_hint"] = request.intent_hint
+        if request.pet_id is not None:
+            inputs["pet_id"] = request.pet_id
+        if request.owner_id is not None:
+            inputs["owner_id"] = request.owner_id
+
+        try:
+            logger.info(
+                "Calling Dify chat-messages (conversation_id=%s)",
+                request.conversation_id or "<new>",
+            )
+            response = httpx.post(
+                f"{self.api_base_url}/chat-messages",
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "query": request.message,
+                    "user": "petcare-agent-backend",
+                    "conversation_id": request.conversation_id or "",
+                    "inputs": inputs,
+                    "response_mode": "blocking",
+                    "auto_generate_name": False,
+                },
+                timeout=self.timeout,
+            )
+            response.raise_for_status()
+            return parse_dify_chat_response(response.json(), request)
+        except httpx.HTTPError as exc:
+            return self._fallback(type(exc).__name__, request)
+        except (ValueError, TypeError, KeyError) as exc:
+            return self._fallback(type(exc).__name__, request)
+
+    def _fallback(self, reason: str, request: ChatRequest) -> ChatResponse:
+        logger.warning("Dify chat fallback used: %s", reason)
+        if self.fallback is None:
+            return ChatResponse(
+                reply=FALLBACK_SAFETY_MESSAGE,
+                conversation_id=request.conversation_id,
+                source="dify_chat_fallback",
+                safety_notice=SAFETY_NOTICE,
+            )
+        downstream = self.fallback.chat(request)
+        # Mark that Dify was the original target so callers can observe the chain.
+        return downstream.model_copy(
+            update={"source": f"dify_chat_fallback->{downstream.source}"}
+        )
+
+
+def parse_dify_chat_response(payload: dict[str, Any], request: ChatRequest) -> ChatResponse:
+    """Extract reply, conversation id, citations and structured outputs from Dify."""
+    if not isinstance(payload, dict):
+        raise ValueError("Dify chat response must be an object")
+
+    answer = payload.get("answer")
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError("Dify chat response missing 'answer' string")
+
+    metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+    retriever_resources = metadata.get("retriever_resources") or []
+
+    citations: list[ChatCitation] = []
+    if isinstance(retriever_resources, list):
+        for item in retriever_resources:
+            if not isinstance(item, dict):
+                continue
+            citations.append(
+                ChatCitation(
+                    document_name=item.get("document_name") or item.get("dataset_name"),
+                    chunk_text=item.get("content"),
+                    score=item.get("score"),
+                )
+            )
+
+    intent: Optional[str] = None
+    structured: Optional[dict] = None
+    # Dify workflows can surface arbitrary fields via the inputs/outputs map of
+    # the LLM node. Some teams stash JSON under 'metadata' or directly on the
+    # top-level payload; we tolerate both.
+    extra = payload.get("data") if isinstance(payload.get("data"), dict) else None
+    if isinstance(extra, dict):
+        outputs = extra.get("outputs") if isinstance(extra.get("outputs"), dict) else {}
+        if outputs:
+            intent = outputs.get("intent") or intent
+            if isinstance(outputs.get("structured"), dict):
+                structured = outputs["structured"]
+            elif isinstance(outputs.get("structured"), str):
+                try:
+                    structured = json.loads(outputs["structured"])
+                except json.JSONDecodeError:
+                    structured = None
+
+    return ChatResponse(
+        reply=answer.strip(),
+        conversation_id=payload.get("conversation_id") or request.conversation_id,
+        intent=intent,
+        source="dify_chat",
+        safety_notice=SAFETY_NOTICE,
+        citations=citations,
+        structured=structured,
+    )
+
+
+def get_chat_agent(
+    provider: str = "rule_based",
+    dify_api_base_url: str = "",
+    dify_api_key: str = "",
+    ragflow_api_base_url: str = "",
+    ragflow_api_key: str = "",
+    ragflow_dataset_ids: Optional[list[str]] = None,
+) -> ChatAgent:
+    """Build the chat agent stack matching the configured provider."""
+    rag_client = RagFlowClient(
+        api_base_url=ragflow_api_base_url,
+        api_key=ragflow_api_key,
+        dataset_ids=ragflow_dataset_ids or [],
+    )
+    rag_only = RagFlowOnlyAgent(rag_client)
+
+    if provider == "rule_based":
+        return rag_only
+    if provider == "dify":
+        return DifyChatAgent(
+            api_base_url=dify_api_base_url,
+            api_key=dify_api_key,
+            fallback=rag_only,
+        )
+    raise ValueError(f"Unsupported chat agent provider: {provider}")

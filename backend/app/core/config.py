@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     dify_api_key: str = Field(default="", repr=False)
     ragflow_api_base_url: str = ""
     ragflow_api_key: str = Field(default="", repr=False)
+    ragflow_dataset_ids: str = ""
 
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",
@@ -46,6 +47,10 @@ class Settings(BaseSettings):
             for item in self.backend_cors_origins.split(",")
             if item.strip()
         ]
+
+    @property
+    def ragflow_dataset_id_list(self) -> list[str]:
+        return [item.strip() for item in self.ragflow_dataset_ids.split(",") if item.strip()]
 
 
 @lru_cache

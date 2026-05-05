@@ -210,6 +210,33 @@ class SalePetRead(SalePetBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1)
+    conversation_id: Optional[str] = None
+    intent_hint: Optional[str] = Field(
+        default=None,
+        description="Optional caller-side hint: triage / knowledge / profile / price / sale_pet / appointment",
+    )
+    pet_id: Optional[int] = Field(default=None, gt=0)
+    owner_id: Optional[int] = Field(default=None, gt=0)
+
+
+class ChatCitation(BaseModel):
+    document_name: Optional[str] = None
+    chunk_text: Optional[str] = None
+    score: Optional[float] = None
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    conversation_id: Optional[str] = None
+    intent: Optional[str] = None
+    source: str
+    safety_notice: str = ""
+    citations: list[ChatCitation] = Field(default_factory=list)
+    structured: Optional[dict] = None
+
+
 class StatisticsResponse(BaseModel):
     total_owners: int
     total_pets: int
