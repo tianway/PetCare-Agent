@@ -55,7 +55,7 @@ onMounted(load)
       </el-card>
     </div>
 
-    <el-tabs v-loading="loading" default-tab="宠物">
+    <el-tabs v-loading="loading" model-value="宠物">
       <el-tab-pane label="宠物" name="宠物">
         <el-table :data="pets" empty-text="暂无数据">
           <el-table-column prop="id" label="ID" width="60" />

@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { Loading } from '@element-plus/icons-vue'
 import MessageBubble from './MessageBubble.vue'
 import { useChatStore } from '../stores/chat'
 import { sendChat } from '../api/chat'
@@ -75,11 +76,6 @@ async function handleSend() {
     </div>
   </div>
 </template>
-
-<script>
-import { Loading } from '@element-plus/icons-vue'
-export default { components: { Loading } }
-</script>
 
 <style scoped>
 .chat-panel {
