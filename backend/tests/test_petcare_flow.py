@@ -200,7 +200,7 @@ class PetCareFlowTest(unittest.TestCase):
                 vomiting="无呕吐",
                 medical_history="暂无已知病史",
             ),
-            settings=Settings(),
+            settings=Settings(_env_file=None),
         )
 
         owner = create_or_get_owner(

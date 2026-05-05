@@ -30,6 +30,7 @@ class PetCareHttpApiTest(unittest.TestCase):
                 db.close()
 
         app.dependency_overrides[get_db] = override_get_db
+        app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None)
         self.client = TestClient(app)
 
     def tearDown(self) -> None:
@@ -118,7 +119,10 @@ class PetCareHttpApiTest(unittest.TestCase):
         self.assertEqual(bad_appointment.json()["detail"], "Consultation not found")
 
     def test_triage_endpoint_uses_dify_provider_fallback(self) -> None:
-        app.dependency_overrides[get_settings] = lambda: Settings(agent_provider="dify")
+        app.dependency_overrides[get_settings] = lambda: Settings(
+            agent_provider="dify",
+            _env_file=None,
+        )
 
         response = self.client.post(
             "/api/agent/triage",
@@ -139,7 +143,10 @@ class PetCareHttpApiTest(unittest.TestCase):
         self.assertEqual(data["source"], "dify_fallback")
 
     def test_triage_endpoint_rejects_unknown_agent_provider(self) -> None:
-        app.dependency_overrides[get_settings] = lambda: Settings(agent_provider="unknown")
+        app.dependency_overrides[get_settings] = lambda: Settings(
+            agent_provider="unknown",
+            _env_file=None,
+        )
 
         response = self.client.post(
             "/api/agent/triage",
