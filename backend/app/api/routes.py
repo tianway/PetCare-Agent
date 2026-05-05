@@ -195,7 +195,7 @@ def agent_chat(
         agent = get_chat_agent(
             provider=settings.agent_provider,
             dify_api_base_url=settings.dify_api_base_url,
-            dify_api_key=settings.dify_api_key,
+            dify_api_key=settings.effective_dify_chat_api_key,
             ragflow_api_base_url=settings.ragflow_api_base_url,
             ragflow_api_key=settings.ragflow_api_key,
             ragflow_dataset_ids=settings.ragflow_dataset_id_list,

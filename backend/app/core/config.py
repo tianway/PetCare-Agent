@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     agent_provider: str = "rule_based"
     dify_api_base_url: str = ""
     dify_api_key: str = Field(default="", repr=False)
+    # Separate key for the chat-type Dify app (chat-messages endpoint).
+    # Falls back to dify_api_key when unset, for single-app deployments.
+    dify_chat_api_key: str = Field(default="", repr=False)
     ragflow_api_base_url: str = ""
     ragflow_api_key: str = Field(default="", repr=False)
     ragflow_dataset_ids: str = ""
@@ -51,6 +54,10 @@ class Settings(BaseSettings):
     @property
     def ragflow_dataset_id_list(self) -> list[str]:
         return [item.strip() for item in self.ragflow_dataset_ids.split(",") if item.strip()]
+
+    @property
+    def effective_dify_chat_api_key(self) -> str:
+        return self.dify_chat_api_key or self.dify_api_key
 
 
 @lru_cache
