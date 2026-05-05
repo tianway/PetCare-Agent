@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -81,6 +81,12 @@ class AppointmentRead(AppointmentCreate):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AppointmentUpdate(BaseModel):
+    status: Optional[Literal["pending", "confirmed", "completed", "cancelled"]] = None
+    appointment_time: Optional[datetime] = None
+    remark: Optional[str] = None
 
 
 class TriageRequest(BaseModel):

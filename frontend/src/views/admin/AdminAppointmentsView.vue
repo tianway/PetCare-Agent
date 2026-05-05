@@ -2,11 +2,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getAppointments } from '../../api/appointments'
+import { updateAppointment } from '../../api/admin'
 import { appointmentStatusLabel, appointmentStatusTagType } from '../../utils/labels'
 
 const appointments = ref([])
 const loading = ref(false)
 const filterStatus = ref('')
+const updatingId = ref(null)
 
 async function load() {
   loading.value = true
@@ -16,6 +18,20 @@ async function load() {
     ElMessage.error(`加载失败：${e.message}`)
   } finally {
     loading.value = false
+  }
+}
+
+async function changeStatus(row, newStatus) {
+  if (newStatus === row.status) return
+  updatingId.value = row.id
+  try {
+    const updated = await updateAppointment(row.id, { status: newStatus })
+    Object.assign(row, updated)
+    ElMessage.success('状态已更新')
+  } catch (e) {
+    ElMessage.error(`更新失败：${e.message}`)
+  } finally {
+    updatingId.value = null
   }
 }
 
@@ -42,12 +58,6 @@ onMounted(load)
         <el-option label="已取消" value="cancelled" />
       </el-select>
       <span class="count-hint">共 {{ filtered.length }} 条</span>
-      <el-alert
-        title="后端暂未提供预约状态变更接口（PUT /appointments/{id}/status），状态变更操作待阶段 D 补齐"
-        type="info"
-        :closable="false"
-        style="flex: 1"
-      />
     </div>
 
     <el-table v-loading="loading" :data="filtered" empty-text="暂无预约" stripe>
@@ -60,7 +70,7 @@ onMounted(load)
       <el-table-column label="预约时间" width="180">
         <template #default="{ row }">{{ new Date(row.appointment_time).toLocaleString() }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="100">
+      <el-table-column label="状态" width="140">
         <template #default="{ row }">
           <el-tag :type="appointmentStatusTagType(row.status)" size="small">{{ appointmentStatusLabel(row.status) }}</el-tag>
         </template>
@@ -68,6 +78,22 @@ onMounted(load)
       <el-table-column prop="remark" label="备注" />
       <el-table-column label="创建时间" width="160">
         <template #default="{ row }">{{ new Date(row.created_at).toLocaleString() }}</template>
+      </el-table-column>
+      <el-table-column label="操作" width="160" fixed="right">
+        <template #default="{ row }">
+          <el-select
+            :model-value="row.status"
+            size="small"
+            :loading="updatingId === row.id"
+            :disabled="updatingId === row.id"
+            @change="(v) => changeStatus(row, v)"
+          >
+            <el-option label="待确认" value="pending" />
+            <el-option label="已确认" value="confirmed" />
+            <el-option label="已完成" value="completed" />
+            <el-option label="已取消" value="cancelled" />
+          </el-select>
+        </template>
       </el-table-column>
     </el-table>
   </div>

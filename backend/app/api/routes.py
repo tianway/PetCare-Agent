@@ -19,6 +19,7 @@ from app.models.entities import (
 from app.schemas.petcare import (
     AppointmentCreate,
     AppointmentRead,
+    AppointmentUpdate,
     ChatRequest,
     ChatResponse,
     ConsultationCreate,
@@ -162,6 +163,23 @@ def create_appointment(
 @router.get("/appointments", response_model=list[AppointmentRead])
 def list_appointments(db: Session = Depends(get_db)) -> list[Appointment]:
     return list(db.scalars(select(Appointment).order_by(Appointment.created_at.desc())).all())
+
+
+@router.put("/admin/appointments/{appointment_id}", response_model=AppointmentRead)
+def admin_update_appointment(
+    appointment_id: int,
+    payload: AppointmentUpdate,
+    db: Session = Depends(get_db),
+) -> Appointment:
+    appointment = db.get(Appointment, appointment_id)
+    if not appointment:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(appointment, field, value)
+    db.commit()
+    db.refresh(appointment)
+    return appointment
 
 
 @router.post("/agent/triage", response_model=TriageResponse)

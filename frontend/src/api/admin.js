@@ -16,3 +16,6 @@ export const createSalePet = (data) =>
   request('/api/admin/sale-pets', { method: 'POST', body: data })
 export const updateSalePet = (id, data) =>
   request(`/api/admin/sale-pets/${id}`, { method: 'PUT', body: data })
+
+export const updateAppointment = (id, data) =>
+  request(`/api/admin/appointments/${id}`, { method: 'PUT', body: data })
