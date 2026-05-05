@@ -1,28 +1,25 @@
 <script setup>
 import SourceBadge from './SourceBadge.vue'
+import { sourceLabel, intentLabel, sourceBadgeType } from '../utils/labels'
 
 const props = defineProps({
   role: { type: String, required: true },
   content: { type: String, default: '' },
+  intent: { type: String, default: null },
   source: { type: String, default: null },
   citations: { type: Array, default: () => [] },
   safetyNotice: { type: String, default: '' },
 })
-
-function sourceLabel(source) {
-  if (!source) return { text: '未知', type: 'info' }
-  if (source === 'dify_chat') return { text: 'Dify 对话', type: 'success' }
-  if (source.includes('rag_only')) return { text: 'RagFlow 检索', type: 'warning' }
-  if (source.includes('fallback')) return { text: '本地兜底', type: 'info' }
-  return { text: source, type: 'info' }
-}
 </script>
 
 <template>
   <div class="bubble" :class="role">
     <div class="content">{{ content }}</div>
     <div v-if="role === 'assistant'" class="meta">
-      <SourceBadge v-if="source" :label="sourceLabel(source).text" :type="sourceLabel(source).type" />
+      <div class="meta-badges">
+        <span v-if="intent" class="intent-tag">{{ intentLabel(intent) }}</span>
+        <SourceBadge v-if="source" :label="sourceLabel(source)" :type="sourceBadgeType(source)" />
+      </div>
       <div v-if="citations && citations.length" class="citations">
         <p class="cite-label">引用：</p>
         <el-collapse>
@@ -70,6 +67,21 @@ function sourceLabel(source) {
   flex-direction: column;
   gap: 8px;
   padding-left: 4px;
+}
+.meta-badges {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.intent-tag {
+  border-radius: 999px;
+  display: inline-block;
+  font-size: 12px;
+  padding: 3px 10px;
+  background: #e0f2fe;
+  border: 1px solid #7dd3fc;
+  color: #0369a1;
 }
 .citations {
   font-size: 13px;

@@ -1,8 +1,5 @@
 <script setup>
-import { useRouter, useRoute } from 'vue-router'
-
-const router = useRouter()
-const route = useRoute()
+import { useRoute } from 'vue-router'
 
 const navs = [
   { label: '聊天问诊', path: '/' },
@@ -11,8 +8,8 @@ const navs = [
   { label: '服务价格', path: '/services' },
   { label: '在售宠物', path: '/sale-pets' },
   { label: '预约', path: '/appointments' },
-  { label: '后台', path: '/admin' },
 ]
+const route = useRoute()
 </script>
 
 <template>
@@ -28,11 +25,12 @@ const navs = [
           :key="nav.path"
           :to="nav.path"
           class="nav-tab"
-          :class="{ active: route.path === nav.path }"
+          :class="{ active: nav.path === '/' ? route.path === '/' : route.path.startsWith(nav.path) }"
         >
           {{ nav.label }}
         </router-link>
       </nav>
+      <router-link to="/admin" class="admin-entry">管理后台 →</router-link>
     </div>
   </header>
 </template>
@@ -49,7 +47,7 @@ const navs = [
 .header-inner {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 24px;
   margin: 0 auto;
   max-width: 1280px;
   padding: 0 24px;
@@ -72,6 +70,7 @@ h1 {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
+  flex: 1;
 }
 .nav-tab {
   border-radius: 6px;
@@ -88,6 +87,21 @@ h1 {
   background: #16677a;
   color: #fff;
 }
+.admin-entry {
+  background: #f0f4f6;
+  color: #16677a;
+  border: 1px solid #c5dce1;
+  border-radius: 6px;
+  padding: 6px 12px;
+  text-decoration: none;
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.admin-entry:hover {
+  background: #16677a;
+  color: #fff;
+}
 @media (max-width: 768px) {
   .header-inner {
     flex-direction: column;
@@ -101,5 +115,6 @@ h1 {
     padding-bottom: 8px;
     width: 100%;
   }
+  .admin-entry { align-self: flex-end; margin-bottom: 8px; }
 }
 </style>

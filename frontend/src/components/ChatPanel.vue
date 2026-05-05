@@ -29,6 +29,7 @@ async function handleSend() {
     chatStore.messages.push({
       role: 'assistant',
       content: res.reply,
+      intent: res.intent,
       source: res.source,
       citations: res.citations || [],
       safetyNotice: res.safety_notice || '',
@@ -56,6 +57,7 @@ async function handleSend() {
         :key="i"
         :role="msg.role"
         :content="msg.content"
+        :intent="msg.intent"
         :source="msg.source"
         :citations="msg.citations"
         :safety-notice="msg.safetyNotice"
