@@ -28,6 +28,7 @@ app.add_middleware(
 def create_tables() -> None:
     Base.metadata.create_all(bind=engine)
     ensure_consultation_source_column()
+    ensure_admin_user_columns()
 
 
 def ensure_consultation_source_column() -> None:
@@ -44,6 +45,22 @@ def ensure_consultation_source_column() -> None:
                 "ADD COLUMN source VARCHAR(40) NOT NULL DEFAULT 'rule_based'"
             )
         )
+
+
+def ensure_admin_user_columns() -> None:
+    inspector = inspect(engine)
+    if not inspector.has_table("admin_user"):
+        return
+    columns = {column["name"] for column in inspector.get_columns("admin_user")}
+    with engine.begin() as connection:
+        if "display_name" not in columns:
+            connection.execute(text("ALTER TABLE admin_user ADD COLUMN display_name VARCHAR(80) NULL"))
+        if "doctor_id" not in columns:
+            connection.execute(text("ALTER TABLE admin_user ADD COLUMN doctor_id INT NULL"))
+        if "is_active" not in columns:
+            connection.execute(text("ALTER TABLE admin_user ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"))
+        if "last_login_at" not in columns:
+            connection.execute(text("ALTER TABLE admin_user ADD COLUMN last_login_at DATETIME NULL"))
 
 
 app.include_router(router)

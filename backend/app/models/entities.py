@@ -92,6 +92,10 @@ class AdminUser(Base):
     role: Mapped[str] = mapped_column(String(30), nullable=False, default="reception")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    display_name: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    doctor_id: Mapped[Optional[int]] = mapped_column(ForeignKey("doctor.id"), nullable=True, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
 
 class Doctor(Base):

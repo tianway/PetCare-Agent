@@ -255,3 +255,24 @@ class StatisticsResponse(BaseModel):
     total_doctors: int
     total_service_items: int
     total_sale_pets_available: int
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class CurrentUser(BaseModel):
+    id: int
+    username: str
+    role: str
+    display_name: Optional[str] = None
+    doctor_id: Optional[int] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: CurrentUser

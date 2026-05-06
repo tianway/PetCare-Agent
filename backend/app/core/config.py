@@ -34,6 +34,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    jwt_secret_key: str = "change-me-in-production-please"
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 60 * 8  # 8 小时
+
     @property
     def database_url(self) -> str:
         return (

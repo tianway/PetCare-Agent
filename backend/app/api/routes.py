@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import datetime, time, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -7,7 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
+from app.core.deps import get_current_user
+from app.core.security import create_access_token, verify_password
 from app.models.entities import (
+    AdminUser,
     Appointment,
     Consultation,
     Doctor,
@@ -24,9 +27,12 @@ from app.schemas.petcare import (
     ChatResponse,
     ConsultationCreate,
     ConsultationRead,
+    CurrentUser,
     DoctorCreate,
     DoctorRead,
     DoctorUpdate,
+    LoginRequest,
+    LoginResponse,
     OwnerCreate,
     OwnerRead,
     PetCreate,
@@ -435,3 +441,25 @@ def admin_statistics(db: Session = Depends(get_db)) -> StatisticsResponse:
         total_service_items=total_service_items,
         total_sale_pets_available=total_sale_pets_available,
     )
+
+
+@router.post("/auth/login", response_model=LoginResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
+    user = db.query(AdminUser).filter(AdminUser.username == payload.username).first()
+    if not user or not user.is_active:
+        raise HTTPException(status_code=401, detail="用户名或密码错误")
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="用户名或密码错误")
+    user.last_login_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(user)
+    token = create_access_token(sub=user.username, role=user.role)
+    return LoginResponse(
+        access_token=token,
+        user=CurrentUser.model_validate(user),
+    )
+
+
+@router.get("/auth/me", response_model=CurrentUser)
+def read_me(current: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+    return current
