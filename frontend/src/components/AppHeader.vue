@@ -1,5 +1,6 @@
 <script setup>
 import { useRoute } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
 
 const navs = [
   { label: '聊天问诊', path: '/' },
@@ -10,6 +11,7 @@ const navs = [
   { label: '预约', path: '/appointments' },
 ]
 const route = useRoute()
+const auth = useAuthStore()
 </script>
 
 <template>
@@ -30,7 +32,16 @@ const route = useRoute()
           {{ nav.label }}
         </router-link>
       </nav>
-      <router-link to="/admin" class="admin-entry">管理后台 →</router-link>
+      <router-link
+  v-if="auth.isAuthenticated"
+  to="/admin/dashboard"
+  class="admin-entry"
+>
+  {{ auth.displayName }} · 进入后台
+</router-link>
+<router-link v-else to="/admin/login" class="admin-entry">
+  管理员登录
+</router-link>
     </div>
   </header>
 </template>

@@ -13,7 +13,11 @@ async function load() {
   try {
     stats.value = await getStatistics()
   } catch (e) {
-    error.value = e.message
+    if (String(e).includes('403')) {
+      error.value = '当前角色无权查看统计'
+    } else {
+      error.value = e.message
+    }
   } finally {
     loading.value = false
   }

@@ -7,6 +7,7 @@ import DoctorsView from '../views/DoctorsView.vue'
 import ServicesView from '../views/ServicesView.vue'
 import SalePetsView from '../views/SalePetsView.vue'
 import AppointmentsView from '../views/AppointmentsView.vue'
+import AdminLoginView from '../views/admin/AdminLoginView.vue'
 import AdminDashboardView from '../views/admin/AdminDashboardView.vue'
 import AdminPetsView from '../views/admin/AdminPetsView.vue'
 import AdminConsultationsView from '../views/admin/AdminConsultationsView.vue'
@@ -34,19 +35,38 @@ const routes = [
     component: AdminLayout,
     children: [
       { path: '', redirect: '/admin/dashboard' },
-      { path: 'dashboard', component: AdminDashboardView },
-      { path: 'pets', component: AdminPetsView },
-      { path: 'pets/new', component: AdminPetCreateView },
-      { path: 'consultations', component: AdminConsultationsView },
-      { path: 'appointments', component: AdminAppointmentsView },
-      { path: 'doctors', component: AdminDoctorsView },
-      { path: 'services', component: AdminServicesView },
-      { path: 'sale-pets', component: AdminSalePetsView },
+      { path: 'login', component: AdminLoginView, meta: { public: true } },
+      { path: 'dashboard', component: AdminDashboardView, meta: { roles: ['admin', 'doctor', 'reception'] } },
+      { path: 'pets', component: AdminPetsView, meta: { roles: ['admin', 'doctor', 'reception'] } },
+      { path: 'pets/new', component: AdminPetCreateView, meta: { roles: ['admin', 'doctor', 'reception'] } },
+      { path: 'consultations', component: AdminConsultationsView, meta: { roles: ['admin', 'doctor', 'reception'] } },
+      { path: 'appointments', component: AdminAppointmentsView, meta: { roles: ['admin', 'doctor', 'reception'] } },
+      { path: 'doctors', component: AdminDoctorsView, meta: { roles: ['admin'] } },
+      { path: 'services', component: AdminServicesView, meta: { roles: ['admin'] } },
+      { path: 'sale-pets', component: AdminSalePetsView, meta: { roles: ['admin'] } },
     ],
   },
 ]
 
-export default createRouter({
+import { useAuthStore } from '../stores/auth'
+
+const router = createRouter({
   history: createWebHistory(),
   routes,
 })
+
+router.beforeEach((to) => {
+  if (to.meta.public) return true
+  if (!to.path.startsWith('/admin')) return true
+
+  const auth = useAuthStore()
+  if (!auth.isAuthenticated) {
+    return { path: '/admin/login', query: { redirect: to.fullPath } }
+  }
+  if (to.meta.roles && !to.meta.roles.includes(auth.role)) {
+    return { path: '/admin/dashboard' }
+  }
+  return true
+})
+
+export default router
