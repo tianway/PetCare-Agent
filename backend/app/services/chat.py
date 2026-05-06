@@ -140,6 +140,17 @@ class DifyChatAgent:
             )
             response.raise_for_status()
             return parse_dify_chat_response(response.json(), request)
+        except httpx.HTTPStatusError as exc:
+            status_code = exc.response.status_code if exc.response is not None else "unknown"
+            body_preview = ""
+            if exc.response is not None:
+                body_preview = exc.response.text[:300].replace("\n", " ")
+            logger.warning(
+                "Dify chat HTTP status error: status=%s body=%s",
+                status_code,
+                body_preview,
+            )
+            return self._fallback(f"HTTPStatusError:{status_code}", request)
         except httpx.HTTPError as exc:
             return self._fallback(type(exc).__name__, request)
         except (ValueError, TypeError, KeyError) as exc:
