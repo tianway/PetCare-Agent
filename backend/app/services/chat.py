@@ -170,22 +170,6 @@ def parse_dify_chat_response(payload: dict[str, Any], request: ChatRequest) -> C
     if not isinstance(answer, str) or not answer.strip():
         raise ValueError("Dify chat response missing 'answer' string")
 
-    metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
-    retriever_resources = metadata.get("retriever_resources") or []
-
-    citations: list[ChatCitation] = []
-    if isinstance(retriever_resources, list):
-        for item in retriever_resources:
-            if not isinstance(item, dict):
-                continue
-            citations.append(
-                ChatCitation(
-                    document_name=item.get("document_name") or item.get("dataset_name"),
-                    chunk_text=item.get("content"),
-                    score=item.get("score"),
-                )
-            )
-
     def extract_outputs(container: Any) -> dict[str, Any]:
         if not isinstance(container, dict):
             return {}
@@ -203,8 +187,56 @@ def parse_dify_chat_response(payload: dict[str, Any], request: ChatRequest) -> C
             return parsed if isinstance(parsed, dict) else None
         return None
 
+    def parse_answer_envelope(raw_answer: str) -> dict[str, Any]:
+        text = raw_answer.strip()
+        if text.startswith("```"):
+            lines = text.splitlines()
+            if len(lines) >= 3 and lines[0].startswith("```") and lines[-1].strip() == "```":
+                text = "\n".join(lines[1:-1]).strip()
+        if not text.startswith("{"):
+            return {}
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            return {}
+        return parsed if isinstance(parsed, dict) else {}
+
+    def parse_citations(value: Any) -> list[ChatCitation]:
+        if not isinstance(value, list):
+            return []
+        parsed: list[ChatCitation] = []
+        for item in value:
+            if not isinstance(item, dict):
+                continue
+            chunk_text = (
+                item.get("chunk_text")
+                or item.get("content")
+                or item.get("text")
+                or item.get("content_with_weight")
+            )
+            parsed.append(
+                ChatCitation(
+                    document_name=(
+                        item.get("document_name")
+                        or item.get("dataset_name")
+                        or item.get("docnm_kwd")
+                        or item.get("title")
+                        or item.get("source")
+                    ),
+                    chunk_text=chunk_text,
+                    score=item.get("score") or item.get("similarity"),
+                )
+            )
+        return parsed
+
+    metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    answer_envelope = parse_answer_envelope(answer)
+    answer_text = answer_envelope.get("reply") if isinstance(answer_envelope.get("reply"), str) else answer
+
     intent: Optional[str] = None
     structured: Optional[dict] = None
+    citations: list[ChatCitation] = []
     # Dify teams surface node outputs in different places depending on app
     # type and answer-node setup. Keep this parser tolerant, but never invent
     # intent locally because it is an acceptance signal for the real workflow.
@@ -212,8 +244,9 @@ def parse_dify_chat_response(payload: dict[str, Any], request: ChatRequest) -> C
         payload,
         metadata,
         extract_outputs(metadata),
-        payload.get("data") if isinstance(payload.get("data"), dict) else {},
-        extract_outputs(payload.get("data")),
+        data,
+        extract_outputs(data),
+        answer_envelope,
     ]
     for candidate in candidates:
         if not isinstance(candidate, dict):
@@ -224,9 +257,17 @@ def parse_dify_chat_response(payload: dict[str, Any], request: ChatRequest) -> C
                 intent = raw_intent.strip()
         if structured is None:
             structured = parse_structured(candidate.get("structured"))
+        if not citations:
+            citations = (
+                parse_citations(candidate.get("citations"))
+                or parse_citations(candidate.get("retriever_resources"))
+            )
+
+    if structured and not citations:
+        citations = parse_citations(structured.get("citations"))
 
     return ChatResponse(
-        reply=answer.strip(),
+        reply=answer_text.strip(),
         conversation_id=payload.get("conversation_id") or request.conversation_id,
         intent=intent,
         source="dify_chat",

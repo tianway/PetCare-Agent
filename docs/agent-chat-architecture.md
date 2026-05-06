@@ -132,7 +132,8 @@ Dify 入口节点根据用户输入分流到以下意图：
    │
    ▼
 [Answer 节点]
-   - 回写 intent 到 metadata（后端 parse_dify_chat_response 会读取）
+   - 优先按 `docs/dify-chatflow-build-guide.md` 返回 JSON envelope
+   - 至少包含 reply / intent；knowledge 分支还必须包含 citations
 ```
 
 ### 5.3 关键节点配置
@@ -241,6 +242,7 @@ httpx.post(
 - [ ] 联网搜索兜底（在 Dify 工作流的 knowledge 分支加 Web Search 节点）
 
 当前若只配置了普通 Dify 聊天机器人，只能证明 `/chat-messages`
-连通，不能证明多意图 Agent、RAG 或工具调用闭环已完成。knowledge
-分支验收以 `check_dify_chat_rag.py --require-dify-chat --require-knowledge --require-citations`
+连通，不能证明多意图 Agent、RAG 或工具调用闭环已完成。Chatflow
+配置步骤见 `docs/dify-chatflow-build-guide.md`；knowledge 分支验收以
+`check_dify_chat_rag.py --require-dify-chat --require-knowledge --require-citations`
 通过为准。

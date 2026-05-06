@@ -14,7 +14,7 @@ DIFY_API_KEY=替换为 workflow API key
 
 - 后端从仓库根目录读取 `.env`。
 - Dify workflow 使用 blocking 模式返回，输出字段符合 `docs/dify-tools.md` 的后端 Dify provider 契约。
-- Dify chat / agent-chat 应用已按 `docs/agent-chat-architecture.md` 配置多意图路由，knowledge 分支会调用 RagFlow 并回传 `intent` 与引用信息。
+- Dify chat / agent-chat 应用已按 `docs/dify-chatflow-build-guide.md` 配置多意图路由，knowledge 分支会调用 RagFlow，并用 Answer JSON envelope 回传 `intent` 与引用信息。
 - MySQL、后端和前端均已启动。
 
 ## 演示前检查
@@ -79,6 +79,7 @@ C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_di
 - Dify 只返回普通自然语言回答，没有回写 `intent`。
 - knowledge 问题没有 RagFlow 引用，`citation_count=0`。
 - Dify 没有调用后端工具或 RagFlow，只靠模型自由回答。
+- Dify Answer 节点没有按 `docs/dify-chatflow-build-guide.md` 返回 JSON envelope。
 - 页面有回复，但无法通过 `source`、`intent`、`citations` 证明链路。
 
 ## 前端流程验收

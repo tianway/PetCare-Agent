@@ -110,6 +110,44 @@ class ParseDifyChatResponseTest(unittest.TestCase):
         self.assertEqual(len(response.citations), 1)
         self.assertEqual(response.citations[0].document_name, "猫咪疫苗指南.md")
 
+    def test_extracts_answer_json_envelope(self) -> None:
+        request = ChatRequest(message="猫咪几岁开始打疫苗？")
+        payload = _dify_chat_payload(
+            answer=(
+                '{"reply":"猫三联通常建议 8 周龄开始。","intent":"knowledge",'
+                '"structured":{"topic":"vaccine"},'
+                '"citations":[{"document_name":"疫苗指南.md",'
+                '"chunk_text":"猫三联建议在 8 周龄起注射。","score":0.91}]}'
+            )
+        )
+        payload["metadata"].pop("retriever_resources")
+
+        response = parse_dify_chat_response(payload, request)
+
+        self.assertEqual(response.reply, "猫三联通常建议 8 周龄开始。")
+        self.assertEqual(response.intent, "knowledge")
+        self.assertEqual(response.structured, {"topic": "vaccine"})
+        self.assertEqual(len(response.citations), 1)
+        self.assertEqual(response.citations[0].chunk_text, "猫三联建议在 8 周龄起注射。")
+
+    def test_extracts_answer_json_envelope_from_code_fence(self) -> None:
+        request = ChatRequest(message="猫咪几岁开始打疫苗？")
+        payload = _dify_chat_payload(
+            answer=(
+                "```json\n"
+                '{"reply":"按疫苗程序安排首针。","intent":"knowledge",'
+                '"citations":[{"source":"疫苗知识库","text":"幼猫 8 周龄可开始免疫。"}]}'
+                "\n```"
+            )
+        )
+        payload["metadata"].pop("retriever_resources")
+
+        response = parse_dify_chat_response(payload, request)
+
+        self.assertEqual(response.reply, "按疫苗程序安排首针。")
+        self.assertEqual(response.intent, "knowledge")
+        self.assertEqual(response.citations[0].document_name, "疫苗知识库")
+
 
 class DifyChatAgentFallbackTest(unittest.TestCase):
     def test_missing_config_falls_back_to_rag_only(self) -> None:
