@@ -33,15 +33,15 @@ const auth = useAuthStore()
         </router-link>
       </nav>
       <router-link
-  v-if="auth.isAuthenticated"
-  to="/admin/dashboard"
-  class="admin-entry"
->
-  {{ auth.displayName }} · 进入后台
-</router-link>
-<router-link v-else to="/admin/login" class="admin-entry">
-  管理员登录
-</router-link>
+        v-if="auth.isAuthenticated"
+        to="/admin/dashboard"
+        class="admin-entry"
+      >
+        {{ auth.displayName }} · 进入后台
+      </router-link>
+      <router-link v-else to="/admin/login" class="admin-entry">
+        管理员登录
+      </router-link>
     </div>
   </header>
 </template>

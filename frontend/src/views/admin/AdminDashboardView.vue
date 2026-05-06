@@ -62,6 +62,8 @@ function riskBarColor(key) {
   return '#94a3b8'
 }
 
+const errorIsForbidden = computed(() => error.value === '当前角色无权查看统计')
+
 onMounted(load)
 </script>
 
@@ -71,7 +73,18 @@ onMounted(load)
       <h2>概览</h2>
       <el-button size="small" @click="load">刷新</el-button>
     </div>
-    <el-alert v-if="error" :title="`加载失败：${error}`" type="error" :closable="false" />
+    <el-alert
+      v-if="error && errorIsForbidden"
+      :title="error"
+      type="info"
+      :closable="false"
+    />
+    <el-alert
+      v-else-if="error"
+      :title="`加载失败：${error}`"
+      type="error"
+      :closable="false"
+    />
 
     <div class="kpi-grid" v-if="stats">
       <el-card v-for="k in kpis" :key="k.label" shadow="hover" class="kpi-card" :class="{ highlight: k.highlight, warn: k.warn }">
