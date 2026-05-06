@@ -1,0 +1,123 @@
+name: PetCare 多意图分诊咨询 Agent
+type: dify-chatflow-config-spec
+note: >
+  This is a console configuration spec, not a guaranteed importable Dify DSL.
+  Use docs/dify-chatflow-build-guide.md as the authoritative build guide.
+environment_variables:
+  BACKEND_API_BASE_URL:
+    type: string
+    example: http://host.docker.internal:8000
+  RAGFLOW_API_BASE_URL:
+    type: string
+    example: http://host.docker.internal:9380
+  RAGFLOW_API_KEY:
+    type: secret
+  RAGFLOW_DATASET_IDS_JSON:
+    type: string
+    example: '["dataset-id"]'
+intents:
+  - triage
+  - knowledge
+  - profile
+  - price
+  - sale_pet
+  - appointment
+  - unknown
+nodes:
+  - id: start
+    type: start
+    output:
+      query: sys.query
+      intent_hint: inputs.intent_hint
+      pet_id: inputs.pet_id
+      owner_id: inputs.owner_id
+  - id: intent_classifier
+    type: llm
+    output_format: plain_text
+    allowed_outputs:
+      - triage
+      - knowledge
+      - profile
+      - price
+      - sale_pet
+      - appointment
+      - unknown
+    system_prompt: |
+      你是宠物医院智能前台的意图分类器。
+      根据用户当前输入，把问题分类为 triage / knowledge / profile / price / sale_pet / appointment / unknown。
+      如果 inputs.intent_hint 非空且与用户输入不冲突，优先参考 intent_hint。
+      只输出一个英文意图值，不要解释。
+  - id: route_by_intent
+    type: if_else
+    source: intent_classifier.output
+    branches:
+      knowledge: knowledge
+      triage: triage
+      price: price
+      sale_pet: sale_pet
+      profile: profile
+      appointment: appointment
+      unknown: unknown
+  - id: ragflow_retrieval
+    branch: knowledge
+    type: http
+    method: POST
+    url: "{{env.RAGFLOW_API_BASE_URL}}/api/v1/retrieval"
+    headers:
+      Authorization: "Bearer {{env.RAGFLOW_API_KEY}}"
+      Content-Type: application/json
+    body:
+      question: "{{sys.query}}"
+      dataset_ids: "{{env.RAGFLOW_DATASET_IDS_JSON}}"
+      top_k: 6
+      similarity_threshold: 0.2
+  - id: knowledge_answer
+    branch: knowledge
+    type: llm
+    output_format: json_object
+    must_output_fields:
+      - reply
+      - intent
+      - structured
+      - citations
+    system_prompt: |
+      你是宠物医院智能前台助手，只能基于 RagFlow 检索结果回答宠物科普问题。
+      不做确诊，不给药物剂量。命中知识库时最多 4 条要点回答。
+      citations 至少返回 1 条，字段为 document_name/chunk_text/score。
+      最终只输出 JSON，不要 Markdown，不要代码块。
+  - id: backend_triage
+    branch: triage
+    type: http
+    method: POST
+    url: "{{env.BACKEND_API_BASE_URL}}/api/agent/triage"
+    headers:
+      Content-Type: application/json
+    body_from: triage_extract.output
+  - id: service_prices
+    branch: price
+    type: http
+    method: GET
+    url: "{{env.BACKEND_API_BASE_URL}}/api/service-prices"
+  - id: sale_pets
+    branch: sale_pet
+    type: http
+    method: GET
+    url: "{{env.BACKEND_API_BASE_URL}}/api/sale-pets"
+  - id: pets
+    branch: profile
+    type: http
+    method: GET
+    url: "{{env.BACKEND_API_BASE_URL}}/api/pets"
+answer_contract:
+  required_json_fields:
+    reply: string
+    intent: string
+    structured: object
+    citations: array
+  knowledge_acceptance:
+    source: dify_chat
+    intent: knowledge
+    min_citation_count: 1
+acceptance_command: >
+  C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe
+  scripts\check_dify_chat_rag.py --require-dify-chat --require-knowledge --require-citations
