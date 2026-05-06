@@ -6,10 +6,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.audit import set_session_factory
 from app.core.config import Settings, get_settings
 from app.core.database import Base, get_db
+from app.core.security import hash_password
 from app.main import app
 from app.models import entities  # noqa: F401  ensure all models are registered
+from app.models.entities import AdminUser
 
 
 class AdminResourcesHttpTest(unittest.TestCase):
@@ -31,11 +34,35 @@ class AdminResourcesHttpTest(unittest.TestCase):
 
         app.dependency_overrides[get_db] = override_get_db
         app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None)
+        set_session_factory(session_factory)
+
         self.client = TestClient(app)
+        self.db = session_factory()
+
+        # Seed admin user for auth
+        admin = AdminUser(
+            username="res_admin",
+            password_hash=hash_password("pw"),
+            role="admin",
+            is_active=True,
+        )
+        self.db.add(admin)
+        self.db.commit()
+
+        resp = self.client.post(
+            "/api/auth/login",
+            json={"username": "res_admin", "password": "pw"},
+        )
+        self.admin_token = resp.json()["access_token"]
 
     def tearDown(self) -> None:
+        set_session_factory(None)
+        self.db.close()
         app.dependency_overrides.clear()
         get_settings.cache_clear()
+
+    def _headers(self):
+        return {"Authorization": f"Bearer {self.admin_token}"}
 
     # ---------- doctors ----------
 
@@ -48,6 +75,7 @@ class AdminResourcesHttpTest(unittest.TestCase):
                 "specialty": "犬猫内科",
                 "years_of_experience": 18,
             },
+            headers=self._headers(),
         )
         self.assertEqual(created.status_code, 201)
         doctor_id = created.json()["id"]
@@ -62,20 +90,29 @@ class AdminResourcesHttpTest(unittest.TestCase):
         updated = self.client.put(
             f"/api/admin/doctors/{doctor_id}",
             json={"specialty": "犬猫内科 / 消化"},
+            headers=self._headers(),
         )
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(updated.json()["specialty"], "犬猫内科 / 消化")
         self.assertEqual(updated.json()["title"], "主任兽医师")  # untouched
 
         # deactivate; default list filters them out
-        self.client.put(f"/api/admin/doctors/{doctor_id}", json={"is_active": False})
+        self.client.put(
+            f"/api/admin/doctors/{doctor_id}",
+            json={"is_active": False},
+            headers=self._headers(),
+        )
         active_only = self.client.get("/api/doctors")
         self.assertEqual(active_only.json(), [])
         all_doctors = self.client.get("/api/doctors", params={"active_only": False})
         self.assertEqual(len(all_doctors.json()), 1)
 
     def test_admin_update_unknown_doctor_returns_404(self) -> None:
-        response = self.client.put("/api/admin/doctors/9999", json={"name": "x"})
+        response = self.client.put(
+            "/api/admin/doctors/9999",
+            json={"name": "x"},
+            headers=self._headers(),
+        )
         self.assertEqual(response.status_code, 404)
 
     # ---------- service prices ----------
@@ -84,10 +121,12 @@ class AdminResourcesHttpTest(unittest.TestCase):
         self.client.post(
             "/api/admin/service-prices",
             json={"category": "疫苗", "name": "猫三联", "price": 120.0, "unit": "次"},
+            headers=self._headers(),
         )
         self.client.post(
             "/api/admin/service-prices",
             json={"category": "驱虫", "name": "体内驱虫", "price": 50.0, "unit": "次"},
+            headers=self._headers(),
         )
 
         vaccines = self.client.get("/api/service-prices", params={"category": "疫苗"})
@@ -102,6 +141,7 @@ class AdminResourcesHttpTest(unittest.TestCase):
         response = self.client.post(
             "/api/admin/service-prices",
             json={"category": "疫苗", "name": "test", "price": -1.0},
+            headers=self._headers(),
         )
         self.assertEqual(response.status_code, 422)
 
@@ -111,6 +151,7 @@ class AdminResourcesHttpTest(unittest.TestCase):
         cat = self.client.post(
             "/api/admin/sale-pets",
             json={"name": "奶茶", "species": "猫", "breed": "英短", "price": 3800.0},
+            headers=self._headers(),
         )
         self.assertEqual(cat.status_code, 201)
         cat_id = cat.json()["id"]
@@ -118,12 +159,14 @@ class AdminResourcesHttpTest(unittest.TestCase):
         self.client.post(
             "/api/admin/sale-pets",
             json={"name": "豆豆", "species": "犬", "breed": "比熊", "price": 2600.0},
+            headers=self._headers(),
         )
 
         # mark cat as sold
         sold = self.client.put(
             f"/api/admin/sale-pets/{cat_id}",
             json={"status": "sold"},
+            headers=self._headers(),
         )
         self.assertEqual(sold.status_code, 200)
         self.assertEqual(sold.json()["status"], "sold")
@@ -188,17 +231,20 @@ class AdminResourcesHttpTest(unittest.TestCase):
         self.client.post(
             "/api/admin/doctors",
             json={"name": "李医生", "title": "主任", "specialty": "内科"},
+            headers=self._headers(),
         )
         self.client.post(
             "/api/admin/service-prices",
             json={"category": "疫苗", "name": "猫三联", "price": 120.0},
+            headers=self._headers(),
         )
         self.client.post(
             "/api/admin/sale-pets",
             json={"name": "奶茶", "species": "猫", "price": 3800.0},
+            headers=self._headers(),
         )
 
-        stats = self.client.get("/api/admin/statistics")
+        stats = self.client.get("/api/admin/statistics", headers=self._headers())
         self.assertEqual(stats.status_code, 200)
         body = stats.json()
 

@@ -7,11 +7,12 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_roles
 from app.core.security import create_access_token, verify_password
 from app.models.entities import (
     AdminUser,
     Appointment,
+    AuditLog,
     Consultation,
     Doctor,
     Owner,
@@ -23,6 +24,7 @@ from app.schemas.petcare import (
     AppointmentCreate,
     AppointmentRead,
     AppointmentUpdate,
+    AuditLogRead,
     ChatRequest,
     ChatResponse,
     ConsultationCreate,
@@ -176,6 +178,7 @@ def admin_update_appointment(
     appointment_id: int,
     payload: AppointmentUpdate,
     db: Session = Depends(get_db),
+    _: CurrentUser = Depends(require_roles("admin", "reception", "doctor")),
 ) -> Appointment:
     appointment = db.get(Appointment, appointment_id)
     if not appointment:
@@ -286,7 +289,11 @@ def list_sale_pets(
     response_model=DoctorRead,
     status_code=status.HTTP_201_CREATED,
 )
-def admin_create_doctor(payload: DoctorCreate, db: Session = Depends(get_db)) -> Doctor:
+def admin_create_doctor(
+    payload: DoctorCreate,
+    db: Session = Depends(get_db),
+    _: CurrentUser = Depends(require_roles("admin")),
+) -> Doctor:
     doctor = Doctor(**payload.model_dump())
     db.add(doctor)
     db.commit()
@@ -299,6 +306,7 @@ def admin_update_doctor(
     doctor_id: int,
     payload: DoctorUpdate,
     db: Session = Depends(get_db),
+    _: CurrentUser = Depends(require_roles("admin")),
 ) -> Doctor:
     doctor = db.get(Doctor, doctor_id)
     if not doctor:
@@ -319,6 +327,7 @@ def admin_update_doctor(
 def admin_create_service_price(
     payload: ServicePriceCreate,
     db: Session = Depends(get_db),
+    _: CurrentUser = Depends(require_roles("admin")),
 ) -> ServicePrice:
     price = ServicePrice(**payload.model_dump())
     db.add(price)
@@ -332,6 +341,7 @@ def admin_update_service_price(
     price_id: int,
     payload: ServicePriceUpdate,
     db: Session = Depends(get_db),
+    _: CurrentUser = Depends(require_roles("admin")),
 ) -> ServicePrice:
     price = db.get(ServicePrice, price_id)
     if not price:
@@ -349,7 +359,11 @@ def admin_update_service_price(
     response_model=SalePetRead,
     status_code=status.HTTP_201_CREATED,
 )
-def admin_create_sale_pet(payload: SalePetCreate, db: Session = Depends(get_db)) -> SalePet:
+def admin_create_sale_pet(
+    payload: SalePetCreate,
+    db: Session = Depends(get_db),
+    _: CurrentUser = Depends(require_roles("admin")),
+) -> SalePet:
     sale_pet = SalePet(**payload.model_dump())
     db.add(sale_pet)
     db.commit()
@@ -362,6 +376,7 @@ def admin_update_sale_pet(
     sale_pet_id: int,
     payload: SalePetUpdate,
     db: Session = Depends(get_db),
+    _: CurrentUser = Depends(require_roles("admin")),
 ) -> SalePet:
     sale_pet = db.get(SalePet, sale_pet_id)
     if not sale_pet:
@@ -375,7 +390,10 @@ def admin_update_sale_pet(
 
 
 @router.get("/admin/statistics", response_model=StatisticsResponse)
-def admin_statistics(db: Session = Depends(get_db)) -> StatisticsResponse:
+def admin_statistics(
+    db: Session = Depends(get_db),
+    _: CurrentUser = Depends(require_roles("admin")),
+) -> StatisticsResponse:
     today_start = datetime.combine(datetime.now().date(), time.min)
 
     total_owners = db.scalar(select(func.count()).select_from(Owner)) or 0
@@ -441,6 +459,28 @@ def admin_statistics(db: Session = Depends(get_db)) -> StatisticsResponse:
         total_service_items=total_service_items,
         total_sale_pets_available=total_sale_pets_available,
     )
+
+
+@router.get("/admin/audit-logs", response_model=list[AuditLogRead])
+def list_audit_logs(
+    limit: int = 50,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    _: CurrentUser = Depends(require_roles("admin")),
+) -> list[AuditLog]:
+    if limit > 200:
+        limit = 200
+    if limit < 1:
+        limit = 1
+    if offset < 0:
+        offset = 0
+    statement = (
+        select(AuditLog)
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(db.scalars(statement).all())
 
 
 @router.post("/auth/login", response_model=LoginResponse)

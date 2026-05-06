@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
 
 from app.api.routes import router
+from app.core.audit import AuditLogMiddleware
 from app.core.config import get_settings
 from app.core.database import Base, engine
 from app.models import entities  # noqa: F401
@@ -22,6 +23,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(AuditLogMiddleware)
 
 
 @app.on_event("startup")
