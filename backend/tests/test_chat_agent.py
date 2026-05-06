@@ -71,6 +71,45 @@ class ParseDifyChatResponseTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_dify_chat_response({"conversation_id": "c"}, request)
 
+    def test_extracts_intent_and_structured_from_data_outputs(self) -> None:
+        request = ChatRequest(message="猫咪疫苗几岁打？")
+        payload = _dify_chat_payload()
+        payload["data"] = {
+            "outputs": {
+                "intent": "knowledge",
+                "structured": {"topic": "vaccine"},
+            }
+        }
+
+        response = parse_dify_chat_response(payload, request)
+
+        self.assertEqual(response.intent, "knowledge")
+        self.assertEqual(response.structured, {"topic": "vaccine"})
+
+    def test_extracts_intent_and_structured_from_metadata_outputs_json_string(self) -> None:
+        request = ChatRequest(message="猫咪腹泻 3 天")
+        payload = _dify_chat_payload()
+        payload["metadata"]["outputs"] = {
+            "intent": "triage",
+            "structured": '{"risk_level":"中风险"}',
+        }
+
+        response = parse_dify_chat_response(payload, request)
+
+        self.assertEqual(response.intent, "triage")
+        self.assertEqual(response.structured, {"risk_level": "中风险"})
+
+    def test_extracts_top_level_intent_without_overriding_citations(self) -> None:
+        request = ChatRequest(message="猫咪换粮后软便怎么办？")
+        payload = _dify_chat_payload()
+        payload["intent"] = "knowledge"
+
+        response = parse_dify_chat_response(payload, request)
+
+        self.assertEqual(response.intent, "knowledge")
+        self.assertEqual(len(response.citations), 1)
+        self.assertEqual(response.citations[0].document_name, "猫咪疫苗指南.md")
+
 
 class DifyChatAgentFallbackTest(unittest.TestCase):
     def test_missing_config_falls_back_to_rag_only(self) -> None:

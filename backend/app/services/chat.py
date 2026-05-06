@@ -186,23 +186,44 @@ def parse_dify_chat_response(payload: dict[str, Any], request: ChatRequest) -> C
                 )
             )
 
+    def extract_outputs(container: Any) -> dict[str, Any]:
+        if not isinstance(container, dict):
+            return {}
+        outputs = container.get("outputs")
+        return outputs if isinstance(outputs, dict) else {}
+
+    def parse_structured(value: Any) -> Optional[dict]:
+        if isinstance(value, dict):
+            return value
+        if isinstance(value, str) and value.strip():
+            try:
+                parsed = json.loads(value)
+            except json.JSONDecodeError:
+                return None
+            return parsed if isinstance(parsed, dict) else None
+        return None
+
     intent: Optional[str] = None
     structured: Optional[dict] = None
-    # Dify workflows can surface arbitrary fields via the inputs/outputs map of
-    # the LLM node. Some teams stash JSON under 'metadata' or directly on the
-    # top-level payload; we tolerate both.
-    extra = payload.get("data") if isinstance(payload.get("data"), dict) else None
-    if isinstance(extra, dict):
-        outputs = extra.get("outputs") if isinstance(extra.get("outputs"), dict) else {}
-        if outputs:
-            intent = outputs.get("intent") or intent
-            if isinstance(outputs.get("structured"), dict):
-                structured = outputs["structured"]
-            elif isinstance(outputs.get("structured"), str):
-                try:
-                    structured = json.loads(outputs["structured"])
-                except json.JSONDecodeError:
-                    structured = None
+    # Dify teams surface node outputs in different places depending on app
+    # type and answer-node setup. Keep this parser tolerant, but never invent
+    # intent locally because it is an acceptance signal for the real workflow.
+    candidates = [
+        payload,
+        metadata,
+        extract_outputs(metadata),
+        payload.get("data") if isinstance(payload.get("data"), dict) else {},
+        extract_outputs(payload.get("data")),
+    ]
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            continue
+        if intent is None:
+            raw_intent = candidate.get("intent")
+            if isinstance(raw_intent, str) and raw_intent.strip():
+                intent = raw_intent.strip()
+        if structured is None:
+            structured = parse_structured(candidate.get("structured"))
 
     return ChatResponse(
         reply=answer.strip(),

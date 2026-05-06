@@ -233,6 +233,14 @@ httpx.post(
 - [x] `.env` / `.env.example` 配置变量
 - [x] 知识库 6 份基础语料 + RagFlow 上传 + 解析完成
 - [x] 单元 + 集成测试 12 例（含 Dify mock）
-- [ ] **Dify 控制台侧**：新建 chat-type 应用，按 §5 设计意图路由（人工任务）
+- [x] 前端聊天 UI（阶段 C）
+- [x] Dify chat 响应解析支持 `intent`、`structured`、RagFlow citations
+- [x] 本地验收脚本 `scripts/check_dify_chat_rag.py`
+- [ ] **Dify 控制台侧**：新建 chat-type 应用，按 §5 设计意图路由（人工任务；占位聊天机器人不满足）
+- [ ] **Dify 调 RagFlow**：knowledge 分支调用 RagFlow 并回传 citations
 - [ ] 联网搜索兜底（在 Dify 工作流的 knowledge 分支加 Web Search 节点）
-- [ ] 前端聊天 UI（阶段 C）
+
+当前若只配置了普通 Dify 聊天机器人，只能证明 `/chat-messages`
+连通，不能证明多意图 Agent、RAG 或工具调用闭环已完成。knowledge
+分支验收以 `check_dify_chat_rag.py --require-dify-chat --require-knowledge --require-citations`
+通过为准。
