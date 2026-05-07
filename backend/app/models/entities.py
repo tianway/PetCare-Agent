@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, Float, ForeignKey, String, Text, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -74,6 +74,7 @@ class Appointment(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("owner.id"), nullable=False, index=True)
     pet_id: Mapped[int] = mapped_column(ForeignKey("pet.id"), nullable=False, index=True)
+    doctor_id: Mapped[Optional[int]] = mapped_column(ForeignKey("doctor.id"), nullable=True, index=True)
     consultation_id: Mapped[Optional[int]] = mapped_column(ForeignKey("consultation.id"))
     appointment_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False)
@@ -82,6 +83,7 @@ class Appointment(Base):
 
     pet: Mapped[Pet] = relationship(back_populates="appointments")
     consultation: Mapped[Optional[Consultation]] = relationship(back_populates="appointments")
+    doctor: Mapped[Optional["Doctor"]] = relationship()
 
 
 class AdminUser(Base):
@@ -92,3 +94,83 @@ class AdminUser(Base):
     role: Mapped[str] = mapped_column(String(30), nullable=False, default="reception")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    display_name: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    doctor_id: Mapped[Optional[int]] = mapped_column(ForeignKey("doctor.id"), nullable=True, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class Doctor(Base):
+    __tablename__ = "doctor"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    title: Mapped[Optional[str]] = mapped_column(String(80))
+    specialty: Mapped[Optional[str]] = mapped_column(String(120))
+    years_of_experience: Mapped[Optional[int]] = mapped_column(Integer)
+    bio: Mapped[Optional[str]] = mapped_column(Text)
+    phone: Mapped[Optional[str]] = mapped_column(String(30))
+    avatar_url: Mapped[Optional[str]] = mapped_column(String(255))
+    work_start: Mapped[str] = mapped_column(String(5), nullable=False, default="09:00")
+    work_end: Mapped[str] = mapped_column(String(5), nullable=False, default="18:00")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
+class ServicePrice(Base):
+    __tablename__ = "service_price"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    category: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    price: Mapped[float] = mapped_column(Float, nullable=False)
+    unit: Mapped[Optional[str]] = mapped_column(String(20))
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
+class SalePet(Base):
+    __tablename__ = "sale_pet"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    species: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    breed: Mapped[Optional[str]] = mapped_column(String(80))
+    age: Mapped[Optional[str]] = mapped_column(String(40))
+    gender: Mapped[Optional[str]] = mapped_column(String(20))
+    color: Mapped[Optional[str]] = mapped_column(String(40))
+    price: Mapped[float] = mapped_column(Float, nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    photo_url: Mapped[Optional[str]] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="available", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
+    username: Mapped[Optional[str]] = mapped_column(String(80), nullable=True, index=True)
+    role: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    method: Mapped[str] = mapped_column(String(10), nullable=False)
+    path: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    status_code: Mapped[int] = mapped_column(Integer, nullable=False)
+    ip: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), index=True)

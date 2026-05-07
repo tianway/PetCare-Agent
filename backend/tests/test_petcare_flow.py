@@ -13,6 +13,8 @@ from app.api.routes import (
     create_consultation,
     create_or_get_owner,
     create_pet,
+    list_appointment_options,
+    list_appointment_slots,
     list_appointments,
     list_consultations,
     list_pets,
@@ -21,6 +23,7 @@ from app.api.routes import (
 from app.core.config import Settings
 from app.core.database import Base
 from app.models import entities  # noqa: F401
+from app.models.entities import Doctor
 from app.schemas.petcare import (
     AppointmentCreate,
     ConsultationCreate,
@@ -35,6 +38,15 @@ from scripts.check_demo_readiness import (
     build_demo_request,
     print_result,
 )
+
+
+def future_business_time(days: int = 1, hour: int = 10) -> datetime:
+    return (datetime.now() + timedelta(days=days)).replace(
+        hour=hour,
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
 
 
 class PetCareFlowTest(unittest.TestCase):
@@ -258,7 +270,7 @@ class PetCareFlowTest(unittest.TestCase):
                 owner_id=owner.id,
                 pet_id=pet.id,
                 consultation_id=consultation.id,
-                appointment_time=datetime.now() + timedelta(days=1),
+                appointment_time=future_business_time(),
                 remark="预问诊后预约内科检查",
             ),
             db=self.session,
@@ -316,7 +328,7 @@ class PetCareFlowTest(unittest.TestCase):
                 AppointmentCreate(
                     owner_id=other_owner.id,
                     pet_id=pet.id,
-                    appointment_time=datetime.now() + timedelta(days=1),
+                    appointment_time=future_business_time(),
                 ),
                 db=self.session,
             )
@@ -351,13 +363,289 @@ class PetCareFlowTest(unittest.TestCase):
                     owner_id=owner.id,
                     pet_id=pet.id,
                     consultation_id=consultation.id,
-                    appointment_time=datetime.now() + timedelta(days=1),
+                    appointment_time=future_business_time(),
                 ),
                 db=self.session,
             )
 
         self.assertEqual(context.exception.status_code, 400)
         self.assertEqual(context.exception.detail, "Consultation does not belong to pet")
+
+    def test_doctor_appointment_slots_exclude_reserved_times_and_reject_duplicate(self) -> None:
+        owner = create_or_get_owner(
+            OwnerCreate(name="张女士", phone="13800000000"),
+            db=self.session,
+        )
+        pet = create_pet(
+            PetCreate(owner_id=owner.id, name="雪球", species="猫"),
+            db=self.session,
+        )
+        doctor = Doctor(
+            name="王医生",
+            title="主治兽医",
+            specialty="猫科",
+            work_start="10:00",
+            work_end="11:00",
+        )
+        other_doctor = Doctor(name="李医生", title="主治兽医", specialty="犬科")
+        self.session.add_all([doctor, other_doctor])
+        self.session.commit()
+        self.session.refresh(doctor)
+        self.session.refresh(other_doctor)
+        appointment_time = future_business_time()
+
+        slots_before = list_appointment_slots(
+            appointment_date=appointment_time.date(),
+            doctor_id=doctor.id,
+            db=self.session,
+        )
+        self.assertEqual(
+            [slot.appointment_time.time().strftime("%H:%M") for slot in slots_before],
+            ["10:00", "10:30"],
+        )
+        self.assertIn(
+            appointment_time,
+            [slot.appointment_time for slot in slots_before],
+        )
+
+        create_appointment(
+            AppointmentCreate(
+                owner_id=owner.id,
+                pet_id=pet.id,
+                doctor_id=doctor.id,
+                appointment_time=appointment_time,
+            ),
+            db=self.session,
+        )
+
+        slots_after = list_appointment_slots(
+            appointment_date=appointment_time.date(),
+            doctor_id=doctor.id,
+            db=self.session,
+        )
+        self.assertNotIn(
+            appointment_time,
+            [slot.appointment_time for slot in slots_after],
+        )
+        other_doctor_slots = list_appointment_slots(
+            appointment_date=appointment_time.date(),
+            doctor_id=other_doctor.id,
+            db=self.session,
+        )
+        self.assertIn(
+            appointment_time,
+            [slot.appointment_time for slot in other_doctor_slots],
+        )
+        no_doctor_slots = list_appointment_slots(
+            appointment_date=appointment_time.date(),
+            doctor_id=None,
+            db=self.session,
+        )
+        self.assertIn(
+            appointment_time,
+            [slot.appointment_time for slot in no_doctor_slots],
+        )
+
+        with self.assertRaises(HTTPException) as context:
+            create_appointment(
+                AppointmentCreate(
+                    owner_id=owner.id,
+                    pet_id=pet.id,
+                    doctor_id=doctor.id,
+                    appointment_time=appointment_time,
+                ),
+                db=self.session,
+            )
+
+        self.assertEqual(context.exception.status_code, 409)
+        self.assertEqual(context.exception.detail, "Appointment time is not available")
+
+        with self.assertRaises(HTTPException) as outside_context:
+            create_appointment(
+                AppointmentCreate(
+                    owner_id=owner.id,
+                    pet_id=pet.id,
+                    doctor_id=doctor.id,
+                    appointment_time=appointment_time.replace(hour=9),
+                ),
+                db=self.session,
+            )
+
+        self.assertEqual(outside_context.exception.status_code, 400)
+        self.assertEqual(
+            outside_context.exception.detail,
+            "Appointment time is outside working hours",
+        )
+
+    def test_appointment_options_resolve_names_and_list_doctors(self) -> None:
+        owner = create_or_get_owner(
+            OwnerCreate(name="张女士", phone="13800000000"),
+            db=self.session,
+        )
+        pet = create_pet(
+            PetCreate(owner_id=owner.id, name="雪球", species="猫"),
+            db=self.session,
+        )
+        doctor = Doctor(
+            name="王医生",
+            title="主治兽医",
+            specialty="猫科",
+            bio="擅长猫科内科和疫苗免疫咨询。",
+            work_start="10:00",
+            work_end="16:00",
+        )
+        self.session.add(doctor)
+        self.session.commit()
+
+        options = list_appointment_options(
+            owner_name="张",
+            pet_name="雪球",
+            db=self.session,
+        )
+
+        self.assertEqual([item.id for item in options.owners], [owner.id])
+        self.assertEqual([item.id for item in options.pets], [pet.id])
+        self.assertEqual(len(options.doctors), 1)
+        self.assertEqual(options.doctors[0].name, "王医生")
+        self.assertEqual(options.doctors[0].bio, "擅长猫科内科和疫苗免疫咨询。")
+
+    def test_appointment_options_do_not_list_private_records_without_owner_filter(self) -> None:
+        owner = create_or_get_owner(
+            OwnerCreate(name="Owner A", phone="13800000000"),
+            db=self.session,
+        )
+        create_pet(
+            PetCreate(owner_id=owner.id, name="Pet A", species="cat"),
+            db=self.session,
+        )
+        doctor = Doctor(name="Doctor A", title="Vet", specialty="cat")
+        self.session.add(doctor)
+        self.session.commit()
+
+        no_identity_options = list_appointment_options(db=self.session)
+        pet_only_options = list_appointment_options(pet_name="Pet A", db=self.session)
+
+        self.assertEqual(no_identity_options.owners, [])
+        self.assertEqual(no_identity_options.pets, [])
+        self.assertEqual(len(no_identity_options.doctors), 1)
+        self.assertEqual(pet_only_options.owners, [])
+        self.assertEqual(pet_only_options.pets, [])
+        self.assertEqual(len(pet_only_options.doctors), 1)
+
+    def test_general_slots_respect_single_working_doctor_capacity(self) -> None:
+        owner = create_or_get_owner(
+            OwnerCreate(name="张女士", phone="13800000000"),
+            db=self.session,
+        )
+        pet = create_pet(
+            PetCreate(owner_id=owner.id, name="雪球", species="猫"),
+            db=self.session,
+        )
+        doctor = Doctor(
+            name="王医生",
+            title="主治兽医",
+            specialty="猫科",
+            work_start="10:00",
+            work_end="11:00",
+        )
+        self.session.add(doctor)
+        self.session.commit()
+        self.session.refresh(doctor)
+        appointment_time = future_business_time()
+
+        create_appointment(
+            AppointmentCreate(
+                owner_id=owner.id,
+                pet_id=pet.id,
+                doctor_id=doctor.id,
+                appointment_time=appointment_time,
+            ),
+            db=self.session,
+        )
+
+        general_slots = list_appointment_slots(
+            appointment_date=appointment_time.date(),
+            doctor_id=None,
+            db=self.session,
+        )
+
+        self.assertNotIn(
+            appointment_time,
+            [slot.appointment_time for slot in general_slots],
+        )
+
+    def test_general_bookings_exhaust_all_working_doctor_capacity(self) -> None:
+        owners_and_pets = []
+        for index in range(4):
+            owner = create_or_get_owner(
+                OwnerCreate(name=f"用户{index}", phone=f"1380000000{index}"),
+                db=self.session,
+            )
+            pet = create_pet(
+                PetCreate(owner_id=owner.id, name=f"宠物{index}", species="猫"),
+                db=self.session,
+            )
+            owners_and_pets.append((owner, pet))
+        doctors = [
+            Doctor(
+                name=f"医生{index}",
+                title="主治兽医",
+                specialty="综合门诊",
+                work_start="10:00",
+                work_end="11:00",
+            )
+            for index in range(3)
+        ]
+        self.session.add_all(doctors)
+        self.session.commit()
+        for doctor in doctors:
+            self.session.refresh(doctor)
+        appointment_time = future_business_time()
+
+        for owner, pet in owners_and_pets[:3]:
+            create_appointment(
+                AppointmentCreate(
+                    owner_id=owner.id,
+                    pet_id=pet.id,
+                    appointment_time=appointment_time,
+                ),
+                db=self.session,
+            )
+
+        general_slots = list_appointment_slots(
+            appointment_date=appointment_time.date(),
+            doctor_id=None,
+            db=self.session,
+        )
+        self.assertNotIn(
+            appointment_time,
+            [slot.appointment_time for slot in general_slots],
+        )
+
+        with self.assertRaises(HTTPException) as general_context:
+            owner, pet = owners_and_pets[3]
+            create_appointment(
+                AppointmentCreate(
+                    owner_id=owner.id,
+                    pet_id=pet.id,
+                    appointment_time=appointment_time,
+                ),
+                db=self.session,
+            )
+        self.assertEqual(general_context.exception.status_code, 409)
+
+        with self.assertRaises(HTTPException) as doctor_context:
+            owner, pet = owners_and_pets[3]
+            create_appointment(
+                AppointmentCreate(
+                    owner_id=owner.id,
+                    pet_id=pet.id,
+                    doctor_id=doctors[0].id,
+                    appointment_time=appointment_time,
+                ),
+                db=self.session,
+            )
+        self.assertEqual(doctor_context.exception.status_code, 409)
 
 
 if __name__ == "__main__":

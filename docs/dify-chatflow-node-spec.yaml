@@ -1,0 +1,258 @@
+name: PetCare 多意图分诊咨询 Agent
+type: dify-chatflow-config-spec
+note: >
+  This spec mirrors the latest exported Dify DSL shape used by the live
+  appointment verification. Use docs/dify-chatflow-build-guide.md as the
+  authoritative manual rebuild guide.
+environment_variables:
+  BACKEND_API_BASE_URL:
+    type: string
+    example: http://host.docker.internal:8000
+  RAGFLOW_API_BASE_URL:
+    type: string
+    example: http://host.docker.internal:9380
+  RAGFLOW_API_KEY:
+    type: secret
+  RAGFLOW_DATASET_IDS_JSON:
+    type: string
+    example: '["dataset-id"]'
+intents:
+  - triage
+  - knowledge
+  - profile
+  - price
+  - sale_pet
+  - appointment
+  - unknown
+nodes:
+  - id: start
+    type: start
+    required_inputs:
+      - name: intent_hint
+        type: text
+        required: false
+      - name: owner_id
+        type: number_or_text
+        required: false
+      - name: pet_id
+        type: number_or_text
+        required: false
+    output:
+      query: sys.query
+      intent_hint: inputs.intent_hint
+      pet_id: inputs.pet_id
+      owner_id: inputs.owner_id
+  - id: intent_classifier
+    type: llm
+    output_format: plain_text
+    allowed_outputs:
+      - triage
+      - knowledge
+      - profile
+      - price
+      - sale_pet
+      - appointment
+      - unknown
+    system_prompt: |
+      你是宠物医院智能前台的意图分类器。
+      根据用户当前输入，把问题分类为 triage / knowledge / profile / price / sale_pet / appointment / unknown。
+      如果 inputs.intent_hint 非空且与用户输入不冲突，优先参考 intent_hint。
+      只输出一个英文意图值，不要解释。
+  - id: route_by_intent
+    type: if_else
+    source: intent_classifier.output
+    branches:
+      knowledge: knowledge
+      triage: triage
+      price: price
+      sale_pet: sale_pet
+      profile: profile
+      appointment: appointment
+      unknown: unknown
+  - id: ragflow_retrieval
+    branch: knowledge
+    type: http
+    method: POST
+    url: "{{env.RAGFLOW_API_BASE_URL}}/api/v1/retrieval"
+    headers:
+      Authorization: "Bearer {{env.RAGFLOW_API_KEY}}"
+      Content-Type: application/json
+    body:
+      question: "{{sys.query}}"
+      dataset_ids: "{{env.RAGFLOW_DATASET_IDS_JSON}}"
+      top_k: 6
+      similarity_threshold: 0.2
+  - id: knowledge_answer
+    branch: knowledge
+    type: llm
+    output_format: json_object
+    must_output_fields:
+      - reply
+      - intent
+      - structured
+      - citations
+    system_prompt: |
+      你是宠物医院智能前台助手，只能基于 RagFlow 检索结果回答宠物科普问题。
+      不做确诊，不给药物剂量。命中知识库时最多 4 条要点回答。
+      citations 至少返回 2 条，字段为 document_name/chunk_text/score。
+      最终只输出 JSON，不要 Markdown，不要代码块。
+  - id: backend_triage
+    branch: triage
+    type: http
+    method: POST
+    url: "{{env.BACKEND_API_BASE_URL}}/api/agent/triage"
+    headers:
+      Content-Type: application/json
+    body_from: triage_extract.output
+  - id: service_prices
+    branch: price
+    type: http
+    method: GET
+    url: "{{env.BACKEND_API_BASE_URL}}/api/service-prices"
+  - id: sale_pets
+    branch: sale_pet
+    type: http
+    method: GET
+    url: "{{env.BACKEND_API_BASE_URL}}/api/sale-pets"
+  - id: pets
+    branch: profile
+    type: http
+    method: GET
+    url: "{{env.BACKEND_API_BASE_URL}}/api/pets"
+  - id: appointment_extract
+    branch: appointment
+    type: llm
+    output_format: json_object
+    must_output_fields:
+      - is_confirming
+      - owner_name
+      - owner_phone
+      - pet_name
+      - date
+      - time_text
+      - doctor_name
+      - doctor_preference
+      - selected_slot_text
+      - missing_fields
+    system_prompt: |
+      Extract appointment information from the user message.
+      Users do not know owner_id, pet_id, or doctor_id. Do not invent IDs.
+      If the user confirms a previously offered slot, set is_confirming=true.
+      Output JSON only.
+  - id: appointment_options
+    branch: appointment
+    type: http
+    method: GET
+    url: "{{env.BACKEND_API_BASE_URL}}/api/appointment-options"
+    optional_query:
+      owner_name: "{{appointment_extract.owner_name}}"
+      owner_phone: "{{appointment_extract.owner_phone}}"
+      pet_name: "{{appointment_extract.pet_name}}"
+  - id: appointment_resolve_options
+    branch: appointment
+    type: llm
+    output_format: json_object
+    must_output_fields:
+      - action
+      - reply
+      - owner_id
+      - pet_id
+      - doctor_id
+      - date
+      - doctor_choices
+      - missing_fields
+    system_prompt: |
+      Resolve owner/pet candidates and doctor choices from appointment_options.
+      action must be one of ask_identity, ask_doctor, offer_slots.
+      Show doctor name/title/specialty/bio/work time to users, never ask users to input IDs.
+      Output JSON only.
+  - id: appointment_slots
+    branch: appointment
+    type: http
+    method: GET
+    url: "{{env.BACKEND_API_BASE_URL}}/api/appointment-slots?date={{appointment_resolve_options.date}}"
+    optional_query:
+      doctor_id: "{{appointment_resolve_options.doctor_id}}"
+  - id: appointment_offer
+    branch: appointment
+    type: llm
+    output_format: json_object
+    must_output_fields:
+      - reply
+      - intent
+      - structured
+      - citations
+    system_prompt: |
+      Offer up to 3 appointment slots from appointment_slots.body.
+      Do not invent times. Ask the user to confirm one slot.
+      Output the standard JSON envelope only.
+  - id: appointment_confirm_parse
+    branch: appointment
+    type: llm
+    output_format: json_object
+    must_output_fields:
+      - confirmed_slot
+      - owner_id
+      - pet_id
+      - doctor_id
+      - valid
+      - reply
+    system_prompt: |
+      Match the user's confirmation to one of the previously offered candidate slots.
+      Read owner_id, pet_id, doctor_id, and candidate slots from conversation variables.
+      Output JSON only.
+  - id: create_appointment_general
+    branch: appointment
+    type: http
+    method: POST
+    url: "{{env.BACKEND_API_BASE_URL}}/api/appointments"
+    headers:
+      Content-Type: application/json
+    body:
+      owner_id: "{{appointment_confirm_parse.owner_id}}"
+      pet_id: "{{appointment_confirm_parse.pet_id}}"
+      appointment_time: "{{appointment_confirm_parse.confirmed_slot}}"
+      remark: Agent 预约
+  - id: create_appointment_doctor
+    branch: appointment
+    type: http
+    method: POST
+    url: "{{env.BACKEND_API_BASE_URL}}/api/appointments"
+    headers:
+      Content-Type: application/json
+    body:
+      owner_id: "{{appointment_confirm_parse.owner_id}}"
+      pet_id: "{{appointment_confirm_parse.pet_id}}"
+      doctor_id: "{{appointment_confirm_parse.doctor_id}}"
+      appointment_time: "{{appointment_confirm_parse.confirmed_slot}}"
+      remark: Agent 预约
+appointment_branch_notes:
+  - Build the detailed appointment branch from docs/dify-chatflow-build-guide.md section 8.
+  - appointment_options resolves user-facing owner/pet names into internal IDs and returns doctor choices.
+  - General appointment slots use working-doctor capacity; doctor slots use the selected doctor's schedule.
+  - Use conversation variables to store owner_id, pet_id, doctor_id, candidate slots, and date before asking the user to confirm.
+  - Every terminal appointment Answer, including ask_identity and ask_doctor, must return the standard JSON envelope with intent=appointment.
+answer_contract:
+  required_json_fields:
+    reply: string
+    intent: string
+    structured: object
+    citations: array
+  knowledge_acceptance:
+    source: dify_chat
+    intent: knowledge
+    min_citation_count: 2
+acceptance_commands:
+  triage: >
+    C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe
+    scripts\check_dify_triage.py --require-dify
+  knowledge: >
+    C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe
+    scripts\check_dify_chat_rag.py --require-dify-chat --require-knowledge --require-citations
+  intents: >
+    C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe
+    scripts\check_dify_chat_intents.py --require-dify-chat --require-intents
+  appointment_flow: >
+    C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe
+    scripts\check_dify_chat_appointment_flow.py --require-dify-chat --require-appointment
+    --require-conversation --require-created

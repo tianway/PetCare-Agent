@@ -66,7 +66,7 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 如果 `python` 指向 Miniconda Python 3.13，且创建 venv 时遇到 `ensurepip` 权限问题，请改用本机 Python 3.12 解释器创建：
@@ -76,7 +76,7 @@ cd backend
 C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 后端地址：
@@ -84,6 +84,10 @@ uvicorn app.main:app --reload
 - API: http://127.0.0.1:8000
 - OpenAPI: http://127.0.0.1:8000/docs
 - Health: http://127.0.0.1:8000/api/health
+
+说明：如果需要让 Docker 中的 Dify 调用本机 FastAPI 工具，后端必须监听
+`0.0.0.0:8000`。只监听 `127.0.0.1:8000` 时，浏览器本机访问正常，但 Dify
+容器会连接失败。
 
 ### 4. 启动前端
 
