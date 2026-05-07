@@ -6,7 +6,7 @@
 
 ## 前置
 
-- MySQL、后端（`uvicorn app.main:app`）、前端（`npm run dev`）均已启动
+- MySQL、后端（`uvicorn app.main:app --host 0.0.0.0 --port 8000`）、前端（`npm run dev`）均已启动
 - `.env` 已按 `docs/dify-demo-acceptance.md` 配置 Dify / RagFlow
 - 真实多意图 Dify chat / agent-chat 已按 `docs/agent-chat-architecture.md` 配置完成；如果只是占位聊天机器人，本流程只能演示连通性
 - 浏览器打开 `http://127.0.0.1:5173/`

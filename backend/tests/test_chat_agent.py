@@ -148,6 +148,27 @@ class ParseDifyChatResponseTest(unittest.TestCase):
         self.assertEqual(response.intent, "knowledge")
         self.assertEqual(response.citations[0].document_name, "疫苗知识库")
 
+    def test_extracts_answer_json_envelope_with_unescaped_reply_newlines(self) -> None:
+        request = ChatRequest(message="我想预约")
+        payload = _dify_chat_payload(
+            answer=(
+                '{\n'
+                '  "reply": "请选择医生：\n'
+                '1. 李建国\n'
+                '2. 王雪",\n'
+                '  "intent": "appointment",\n'
+                '  "structured": {"action": "ask_doctor", "owner_id": "6"}\n'
+                '}'
+            )
+        )
+        payload["metadata"].pop("retriever_resources")
+
+        response = parse_dify_chat_response(payload, request)
+
+        self.assertEqual(response.reply, "请选择医生：\n1. 李建国\n2. 王雪")
+        self.assertEqual(response.intent, "appointment")
+        self.assertEqual(response.structured, {"action": "ask_doctor", "owner_id": "6"})
+
 
 class DifyChatAgentFallbackTest(unittest.TestCase):
     def test_missing_config_falls_back_to_rag_only(self) -> None:
@@ -216,7 +237,7 @@ class DifyChatAgentFallbackTest(unittest.TestCase):
         self.assertEqual(response.conversation_id, "conv-xyz")
         self.assertEqual(captured["json"]["conversation_id"], "conv-xyz")
         self.assertEqual(captured["json"]["inputs"]["intent_hint"], "knowledge")
-        self.assertEqual(captured["json"]["inputs"]["pet_id"], 42)
+        self.assertEqual(captured["json"]["inputs"]["pet_id"], "42")
 
 
 class GetChatAgentFactoryTest(unittest.TestCase):

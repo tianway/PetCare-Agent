@@ -16,6 +16,11 @@ DIFY_API_KEY=替换为 workflow API key
 - Dify workflow 使用 blocking 模式返回，输出字段符合 `docs/dify-tools.md` 的后端 Dify provider 契约。
 - Dify chat / agent-chat 应用已按 `docs/dify-chatflow-build-guide.md` 配置多意图路由，knowledge 分支会调用 RagFlow，并用 Answer JSON envelope 回传 `intent` 与引用信息。
 - MySQL、后端和前端均已启动。
+- 如果 Dify 在 Docker 中调用本机后端工具，FastAPI 需要监听 `0.0.0.0`，例如：
+
+```powershell
+C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
 
 ## 演示前检查
 
@@ -68,9 +73,53 @@ C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_di
 - 命令退出码为 `0`。
 - 输出包含 `source=dify_chat`。
 - 输出包含 `intent=knowledge`。
-- 输出包含 `citation_count=`，且数量大于 `0`。
+- 输出包含 `citation_count=`，且数量不低于 `2`。
 
-如果只返回 `source=dify_chat`，但 `intent=-` 或 `citation_count=0`，说明当前 Dify 只是普通聊天或未调用 RagFlow，不能宣称知识问答 RAG 分支已完成。
+如果只返回 `source=dify_chat`，但 `intent=-` 或 `citation_count` 低于 `2`，说明当前 Dify 知识问答证据不足，不能按演示口径宣称 RagFlow 引用链路稳定。
+
+## Chatflow 多意图单点验收
+
+在 `backend` 目录运行：
+
+```powershell
+C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_dify_chat_intents.py --require-dify-chat --require-intents
+```
+
+通过标准：
+
+- 命令退出码为 `0`。
+- triage / profile / price / sale_pet / appointment 均返回 `source=dify_chat`。
+- 每个 case 的 `intent` 均与 `expected` 一致。
+- `structured_keys` 能显示对应分支 JSON envelope 的结构化字段。
+
+说明：该脚本验证多意图路由和 JSON envelope，不等同于完整预约落库验收。完整 Agent 预约闭环需继续运行下一节的多轮 appointment gate。
+
+## Chatflow 预约多轮落库验收
+
+在 `backend` 目录运行：
+
+```powershell
+C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_dify_chat_appointment_flow.py --require-dify-chat --require-appointment --require-conversation --require-created
+```
+
+脚本会用同一个 `conversation_id` 连续发送：
+
+1. `我想预约`
+2. `我叫刘天元，手机号18505428653，宠物叫元宝，想预约2026-05-07下午看诊。`
+3. `不指定`
+4. `就约第一个`
+
+通过标准：
+
+- 命令退出码为 `0`，末尾输出 `result=ok`。
+- 4 轮均返回 `source=dify_chat`、`intent=appointment`。
+- 4 轮 `conversation_id` 存在且保持一致。
+- 最后一轮 `structured.action=appointment_created`。
+- `/api/appointments` 前后数量增加，输出包含 `created_appointment=... status=pending`。
+
+最近一次 live 验证已通过：第 2 轮 `ask_doctor` 能解析出 envelope；第 3 轮 `confirm_slot` 能保留候选时间；第 4 轮成功创建预约 `id=13`，`owner_id=6`，`pet_id=10`，`appointment_time=2026-05-07T13:00:00`，`status=pending`。
+
+如果 triage / profile / price / sale_pet 返回 `source=dify_chat_fallback->rag_only`，且日志里有 `Connection refused`，优先检查 FastAPI 是否只监听了 `127.0.0.1`。Dify 容器访问宿主机后端时，应使用 `BACKEND_API_BASE_URL=http://host.docker.internal:8000`，并让 FastAPI 监听 `0.0.0.0:8000`。
 
 ## 占位 Dify 不算通过
 
@@ -109,11 +158,11 @@ C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_di
 本次真实 Dify 演示只有同时满足以下条件才算通过：
 
 - 后端检查脚本返回 `source=dify`。
-- Chat + RagFlow 检查脚本返回 `source=dify_chat`、`intent=knowledge`，且 `citation_count > 0`。
+- Chat + RagFlow 检查脚本返回 `source=dify_chat`、`intent=knowledge`，且 `citation_count >= 2`。
 - 前端预问诊结果显示 `Dify workflow`。
 - 后台问诊记录来源显示 `Dify workflow`。
 - 风险等级不是英文 `high`、`medium`、`low`，而是中文风险等级。
-- 建档和预约闭环成功，后台能看到对应档案、问诊记录和预约。
+- 建档和预约闭环成功，后台能看到对应档案、问诊记录和预约；如果通过 Agent 预约，应能看到预约由用户自然语言确认后创建，而不是用户手动点击“创建预约”。
 - Dify API key 没有写入代码、前端或文档截图。
 
 ## 汇报口径

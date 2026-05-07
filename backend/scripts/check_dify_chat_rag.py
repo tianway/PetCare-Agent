@@ -14,7 +14,8 @@ from app.schemas.petcare import ChatRequest  # noqa: E402
 from app.services.chat import get_chat_agent  # noqa: E402
 
 
-DEFAULT_QUESTION = "猫咪几岁开始打疫苗？"
+DEFAULT_QUESTION = "幼猫疫苗、驱虫和绝育分别什么时候做？"
+DEFAULT_MIN_CITATIONS = 2
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -44,7 +45,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--require-citations",
         action="store_true",
-        help="Exit with code 4 unless at least one citation is returned.",
+        help="Exit with code 4 unless the minimum citation count is returned.",
+    )
+    parser.add_argument(
+        "--min-citations",
+        type=int,
+        default=DEFAULT_MIN_CITATIONS,
+        help=(
+            "Minimum citation count required by --require-citations. "
+            f"Defaults to {DEFAULT_MIN_CITATIONS}."
+        ),
     )
     return parser
 
@@ -83,8 +93,8 @@ def main() -> int:
         failures.append("Dify chat app was not used")
     if response.intent != "knowledge":
         failures.append("knowledge intent was not returned")
-    if citation_count < 1:
-        failures.append("RagFlow citations were not returned")
+    if citation_count < args.min_citations:
+        failures.append(f"RagFlow citation count was below {args.min_citations}")
 
     if args.require_dify_chat and response.source != "dify_chat":
         print("result=failed: Dify chat app was not used")
@@ -92,8 +102,11 @@ def main() -> int:
     if args.require_knowledge and response.intent != "knowledge":
         print("result=failed: knowledge intent was not returned")
         return 3
-    if args.require_citations and citation_count < 1:
-        print("result=failed: RagFlow citations were not returned")
+    if args.require_citations and citation_count < args.min_citations:
+        print(
+            "result=failed: "
+            f"RagFlow citation count was below {args.min_citations}"
+        )
         return 4
 
     if failures:

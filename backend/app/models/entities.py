@@ -74,6 +74,7 @@ class Appointment(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("owner.id"), nullable=False, index=True)
     pet_id: Mapped[int] = mapped_column(ForeignKey("pet.id"), nullable=False, index=True)
+    doctor_id: Mapped[Optional[int]] = mapped_column(ForeignKey("doctor.id"), nullable=True, index=True)
     consultation_id: Mapped[Optional[int]] = mapped_column(ForeignKey("consultation.id"))
     appointment_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False)
@@ -82,6 +83,7 @@ class Appointment(Base):
 
     pet: Mapped[Pet] = relationship(back_populates="appointments")
     consultation: Mapped[Optional[Consultation]] = relationship(back_populates="appointments")
+    doctor: Mapped[Optional["Doctor"]] = relationship()
 
 
 class AdminUser(Base):
@@ -109,6 +111,8 @@ class Doctor(Base):
     bio: Mapped[Optional[str]] = mapped_column(Text)
     phone: Mapped[Optional[str]] = mapped_column(String(30))
     avatar_url: Mapped[Optional[str]] = mapped_column(String(255))
+    work_start: Mapped[str] = mapped_column(String(5), nullable=False, default="09:00")
+    work_end: Mapped[str] = mapped_column(String(5), nullable=False, default="18:00")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

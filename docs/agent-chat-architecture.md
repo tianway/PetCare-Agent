@@ -13,8 +13,8 @@
 | `message` | string | 用户当前轮的输入（必填） |
 | `conversation_id` | string? | Dify 返回的会话 id；首轮为空，后续轮回传以保持上下文 |
 | `intent_hint` | string? | 调用方可选意图提示：`triage` / `knowledge` / `profile` / `price` / `sale_pet` / `appointment` |
-| `pet_id` | int? | 当前讨论的宠物档案 id（提供给工具调用使用） |
-| `owner_id` | int? | 当前主人 id |
+| `pet_id` | int? | 当前讨论的宠物档案 id；如果没有，Dify appointment 分支应通过姓名/宠物名调用 `/api/appointment-options` 解析 |
+| `owner_id` | int? | 当前主人 id；如果没有，Dify appointment 分支应通过姓名/手机号调用 `/api/appointment-options` 解析 |
 
 返回字段：
 
@@ -79,7 +79,7 @@ Dify 入口节点根据用户输入分流到以下意图：
 | `profile` | "查一下雪球的档案" | `GET /api/pets`、`GET /api/consultations?pet_id=` |
 | `price` | "猫绝育多少钱？" | `GET /api/service-prices?category=绝育` |
 | `sale_pet` | "你们有什么品种的猫？" | `GET /api/sale-pets?species=猫` |
-| `appointment` | "我想周三上午约一下" | `POST /api/appointments` |
+| `appointment` | "我想周三上午预约" / "我想约王医生周三上午" | 先 `GET /api/appointment-options` 解析宠主/宠物并展示医生列表；不指定医生：`GET /api/appointment-slots` 按在岗医生总容量推荐；指定医生：`GET /api/appointment-slots?doctor_id=...`；用户确认后 `POST /api/appointments` |
 
 无法识别 → 引导回主菜单 + 列出可咨询主题。
 
@@ -112,7 +112,7 @@ Dify 入口节点根据用户输入分流到以下意图：
 ### 5.2 工作流形状
 
 ```
-[Start: query, inputs.intent_hint, inputs.pet_id]
+[Start: query, inputs.intent_hint, inputs.owner_id, inputs.pet_id]
    │
    ▼
 [LLM: 意图分类节点]
@@ -127,7 +127,10 @@ Dify 入口节点根据用户输入分流到以下意图：
    ├── profile     → [HTTP: GET {BACKEND}/api/pets] → [LLM: 格式化为列表]
    ├── price       → [HTTP: GET {BACKEND}/api/service-prices?...] → [LLM: 格式化报价]
    ├── sale_pet    → [HTTP: GET {BACKEND}/api/sale-pets?...] → [LLM: 格式化清单]
-   ├── appointment → [LLM: 多轮收集时间/科室] → [HTTP: POST /api/appointments]
+   ├── appointment → [GET /api/appointment-options 解析姓名/宠物名并展示医生列表]
+   │                  → [未指定医生: GET /api/appointment-slots]
+   │                  → [指定医生: GET /api/appointment-slots?doctor_id=...]
+   │                  → [LLM: 推荐空闲时间] → [用户确认] → [HTTP: POST /api/appointments]
    └── unknown     → [LLM: 引导回主菜单]
    │
    ▼

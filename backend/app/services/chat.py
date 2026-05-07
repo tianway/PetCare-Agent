@@ -113,9 +113,9 @@ class DifyChatAgent:
         if request.intent_hint:
             inputs["intent_hint"] = request.intent_hint
         if request.pet_id is not None:
-            inputs["pet_id"] = request.pet_id
+            inputs["pet_id"] = str(request.pet_id)
         if request.owner_id is not None:
-            inputs["owner_id"] = request.owner_id
+            inputs["owner_id"] = str(request.owner_id)
 
         try:
             logger.info(
@@ -209,8 +209,37 @@ def parse_dify_chat_response(payload: dict[str, Any], request: ChatRequest) -> C
         try:
             parsed = json.loads(text)
         except json.JSONDecodeError:
-            return {}
+            parsed = parse_json_with_unescaped_string_newlines(text)
         return parsed if isinstance(parsed, dict) else {}
+
+    def parse_json_with_unescaped_string_newlines(text: str) -> Any:
+        normalized_chars: list[str] = []
+        in_string = False
+        escaped = False
+        for char in text:
+            if escaped:
+                normalized_chars.append(char)
+                escaped = False
+                continue
+            if char == "\\" and in_string:
+                normalized_chars.append(char)
+                escaped = True
+                continue
+            if char == '"':
+                in_string = not in_string
+                normalized_chars.append(char)
+                continue
+            if in_string and char == "\n":
+                normalized_chars.append("\\n")
+                continue
+            if in_string and char == "\r":
+                normalized_chars.append("\\r")
+                continue
+            normalized_chars.append(char)
+        try:
+            return json.loads("".join(normalized_chars))
+        except json.JSONDecodeError:
+            return {}
 
     def parse_citations(value: Any) -> list[ChatCitation]:
         if not isinstance(value, list):

@@ -70,6 +70,7 @@ class ConsultationRead(BaseModel):
 class AppointmentCreate(BaseModel):
     owner_id: int = Field(gt=0)
     pet_id: int = Field(gt=0)
+    doctor_id: Optional[int] = Field(default=None, gt=0)
     consultation_id: Optional[int] = Field(default=None, gt=0)
     appointment_time: datetime
     remark: Optional[str] = None
@@ -81,6 +82,12 @@ class AppointmentRead(AppointmentCreate):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AppointmentSlotRead(BaseModel):
+    appointment_time: datetime
+    doctor_id: Optional[int] = None
+    available: bool = True
 
 
 class AppointmentUpdate(BaseModel):
@@ -122,6 +129,8 @@ class DoctorBase(BaseModel):
     bio: Optional[str] = None
     phone: Optional[str] = Field(default=None, max_length=30)
     avatar_url: Optional[str] = Field(default=None, max_length=255)
+    work_start: str = Field(default="09:00", pattern=r"^\d{2}:\d{2}$")
+    work_end: str = Field(default="18:00", pattern=r"^\d{2}:\d{2}$")
     is_active: bool = True
 
 
@@ -137,6 +146,8 @@ class DoctorUpdate(BaseModel):
     bio: Optional[str] = None
     phone: Optional[str] = Field(default=None, max_length=30)
     avatar_url: Optional[str] = Field(default=None, max_length=255)
+    work_start: Optional[str] = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    work_end: Optional[str] = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     is_active: Optional[bool] = None
 
 
@@ -146,6 +157,12 @@ class DoctorRead(DoctorBase):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AppointmentOptionsRead(BaseModel):
+    owners: list[OwnerRead] = Field(default_factory=list)
+    pets: list[PetRead] = Field(default_factory=list)
+    doctors: list[DoctorRead] = Field(default_factory=list)
 
 
 class ServicePriceBase(BaseModel):
