@@ -42,13 +42,13 @@ Start 节点建议显式添加以下输入变量。`owner_id` / `pet_id` 只有�
 
 | 变量 | 用途 | 示例 |
 |---|---|---|
-| `BACKEND_API_BASE_URL` | PetCare FastAPI 地址 | `http://host.docker.internal:8000` |
-| `RAGFLOW_API_BASE_URL` | RagFlow 地址 | `http://host.docker.internal:9380` |
+| `BACKEND_API_BASE_URL` | PetCare FastAPI 地址 | `http://198.18.0.1:8000` |
+| `RAGFLOW_API_BASE_URL` | RagFlow 地址 | `http://198.18.0.1:9380` |
 | `RAGFLOW_API_KEY` | RagFlow API key | secret |
 | `RAGFLOW_DATASET_IDS_JSON` | JSON 数组字符串 | `["dataset-id"]` |
 
-本地 Docker 场景中，Dify 访问宿主机 FastAPI/RagFlow 通常用
-`host.docker.internal`。
+当前本地 Docker 场景中，Dify 访问宿主机 FastAPI/RagFlow 使用
+`198.18.0.1`。
 
 此时 FastAPI 不能只监听 `127.0.0.1`，需要用以下方式启动：
 

@@ -7,10 +7,10 @@ note: >
 environment_variables:
   BACKEND_API_BASE_URL:
     type: string
-    example: http://host.docker.internal:8000
+    example: http://198.18.0.1:8000
   RAGFLOW_API_BASE_URL:
     type: string
-    example: http://host.docker.internal:9380
+    example: http://198.18.0.1:9380
   RAGFLOW_API_KEY:
     type: secret
   RAGFLOW_DATASET_IDS_JSON:

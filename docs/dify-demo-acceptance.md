@@ -117,9 +117,9 @@ C:\Users\LTY\AppData\Local\Programs\Python\Python312\python.exe scripts\check_di
 - 最后一轮 `structured.action=appointment_created`。
 - `/api/appointments` 前后数量增加，输出包含 `created_appointment=... status=pending`。
 
-最近一次 live 验证已通过：第 2 轮 `ask_doctor` 能解析出 envelope；第 3 轮 `confirm_slot` 能保留候选时间；第 4 轮成功创建预约 `id=13`，`owner_id=6`，`pet_id=10`，`appointment_time=2026-05-07T13:00:00`，`status=pending`。
+最近一次 live 验证已通过：`conversation_id=012f0c56-1e3a-4306-833a-74c63a3125e0`；第 2 轮 `ask_doctor` 能解析出 envelope；第 3 轮 `confirm_slot` 能保留候选时间；第 4 轮成功创建预约 `id=15`，`owner_id=6`，`pet_id=10`，`doctor_id=-`，`appointment_time=2026-05-07T14:00:00`，`status=pending`。
 
-如果 triage / profile / price / sale_pet 返回 `source=dify_chat_fallback->rag_only`，且日志里有 `Connection refused`，优先检查 FastAPI 是否只监听了 `127.0.0.1`。Dify 容器访问宿主机后端时，应使用 `BACKEND_API_BASE_URL=http://host.docker.internal:8000`，并让 FastAPI 监听 `0.0.0.0:8000`。
+如果 triage / profile / price / sale_pet 返回 `source=dify_chat_fallback->rag_only`，且日志里有 `Connection refused`，优先检查 FastAPI 是否只监听了 `127.0.0.1`。当前本地 Docker 场景中，Dify 容器访问宿主机后端时应使用 `BACKEND_API_BASE_URL=http://198.18.0.1:8000`，并让 FastAPI 监听 `0.0.0.0:8000`。
 
 ## 占位 Dify 不算通过
 
