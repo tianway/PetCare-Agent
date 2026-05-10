@@ -158,9 +158,9 @@ Body:
 
 **后端工具 HTTP 节点**（以 `/api/service-prices` 为例）：
 ```
-GET http://host.docker.internal:8000/api/service-prices?category={{intent_args.category}}
+GET http://198.18.0.1:8000/api/service-prices?category={{intent_args.category}}
 ```
-> 注意：Dify 在 docker 容器中通过 `host.docker.internal` 访问宿主机的 FastAPI；如果 Dify 和 PetCare 后端跑在不同子网，需要配 host 域名或暴露公网。
+> 注意：当前本地 Docker 场景中，Dify 容器通过 `198.18.0.1` 访问宿主机 FastAPI；如果 Dify 和 PetCare 后端跑在不同子网，需要改成对应宿主机地址或暴露公网。
 
 ### 5.4 风险分级保留
 
